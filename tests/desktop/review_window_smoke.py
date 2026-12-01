@@ -62,6 +62,7 @@ def actual(ui, ws):
     rows = ws.records()
     assert len(rows)==2483
     ui.click("[data-view=screen]")
+    ui.click("#queueChips [data-filter=all]")
     ui.wait("document.querySelector('#reviewCount')?.textContent.includes('2,483') && document.querySelector('.q-item')")
     # Scroll top-to-bottom in native animation frames, waiting for the requested row to enter the DOM.
     ui.js("""window.scrollStats=null; (async () => {
@@ -127,6 +128,8 @@ def actual(ui, ws):
 
 def synthetic(ui, ws, temp, provider):
     ui.click("[data-view=screen]")
+    ui.click("#queueChips [data-filter=all]")
+    ui.wait("document.querySelector('[data-filter=all] .queue-chip-count').textContent==='4'")
     reader_ready(ui)
     ui.click("#aiBatchBtn")
     ui.wait("document.querySelector('#aiLimit')?.value==='100'")
@@ -175,7 +178,7 @@ def synthetic(ui, ws, temp, provider):
     ui.js("location.reload()")
     ui.wait("document.querySelector('[data-view=intake].active')")
     ui.click("[data-view=screen]")
-    ui.click('#queueChips [data-filter=pending]')
+    ui.click('#queueChips [data-filter=manual_pending]')
     ui.wait("document.querySelector('#noteInput')?.value==='演示项目人工待核'")
     ui.click('#decisionHistory summary')
     ui.capture("07_重开后裁决历史.png")

@@ -74,7 +74,7 @@ export class ReviewReader {
     stage.innerHTML = '<div class="reader-blank" role="status">正在载入 PDF…</div>';
     const args = new URLSearchParams({p:this.page, zoom:this.zoom});
     if (this.next?.pdf_sha256) args.set('next', this.next.pdf_sha256);
-    if (quote) {
+    if (quote && !quote.page_only) {
       args.set('source_id',d.record.source_id);
       args.set('snippet_id',quote.snippet_id);
       args.set('rule_id',quote.rule_id);
@@ -85,7 +85,9 @@ export class ReviewReader {
       if (this.url) URL.revokeObjectURL(this.url);
       this.url = url;
       const loc = quote?.locations.find(l => l.pdf_page === this.page);
-      stage.innerHTML = `${loc ? `<details class="reader-quote"><summary>已定位第 ${loc.pdf_page} 页 · 字符 ${loc.start}–${loc.end}</summary><mark>${esc(quote.quote_original)}</mark></details>` : ''}
+      const position = loc ? (quote.page_only ? `外部引文 · 第 ${loc.pdf_page} 页 · 原句待核` :
+        `已定位第 ${loc.pdf_page} 页 · 字符 ${loc.start}–${loc.end}`) : '';
+      stage.innerHTML = `${loc ? `<details class="reader-quote"><summary>${position}</summary><mark>${esc(quote.quote_original)}</mark></details>` : ''}
         <img class="physical-page" data-page="${this.page}" alt="PDF 第 ${this.page} 页">`;
       const img = stage.querySelector('img');
       img.dataset.sourceId = d.record.source_id;

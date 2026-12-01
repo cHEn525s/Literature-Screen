@@ -60,3 +60,20 @@
   #projectTopbar:has(#reviewCount) { padding-inline:10px; }
   #pageTools { gap:2px; }
 }
+.queue-filters { display: grid; gap: 8px; }
+.queue-filter-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.queue-filters .chip {
+  display: inline-flex; align-items: center; justify-content: space-between;
+  gap: 6px; padding: 4px 8px; white-space: nowrap;
+}
+.queue-filter-groups .chip { border-radius: var(--r-sm); }
+.queue-filter-groups .chip.current-group:not(.active) {
+  background: var(--brand-soft); color: var(--text-primary); border-color: var(--brand-border);
+}
+.queue-filter-options, .queue-filter-detail { display: flex; flex-wrap: wrap; gap: 5px; }
+.queue-filter-options[hidden] { display: none; }
+.queue-filter-detail { width: 100%; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+.queue-chip-count { font-variant-numeric: tabular-nums; font-size: 11px; opacity: .88; }
+.q-item-badges { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; }
+.q-item-context { color: var(--text-secondary); font-size: 10px; white-space: nowrap; }
+.q-item-top .q-num { white-space: nowrap; }

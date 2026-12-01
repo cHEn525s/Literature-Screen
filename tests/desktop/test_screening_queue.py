@@ -52,3 +52,51 @@ def test_projection_invalidates_on_index_and_rules_and_keeps_decisions(queue):
     assert not fetch("filter=ai_exclude")["rows"]
     assert fetch("filter=anomaly")["count"] == 2
     assert fetch("filter=include")["rows"][0]["source_id"] == "r1"
+
+
+def test_action_categories_partition_records_and_keep_search_separate(queue):
+    ws, fetch = queue
+    index = ws.index()
+    rows = index["records"]
+    rules = ws.info()["rules_sha256"]
+    for row in rows:
+        row.update(body_status="ready", pdf_sha256="current", ai_pdf_sha256="current", ai_rules_sha256=rules)
+    rows[0].update(decision_status="pending", pdf_sha256="", body_status="missing")
+    rows[1].update(decision_status="pending", ai_status="exclude")
+    rows[2].update(decision_status="include", ai_status="pending", ai_pdf_sha256="old",
+                   body_status="anomaly", anomaly_reason="garbled_text")
+    rows[3].update(decision_status="exclude", pdf_sha256="", body_status="missing")
+    rows[4].update(body_status="anomaly", anomaly_reason="low_text_or_scanned_page")
+    rows[5].update(body_status="anomaly", anomaly_reason="low_text_or_scanned_page",
+                   ai_status="include", ai_source="external_multimodal")
+    rows[6].update(ai_status="include", ai_pdf_sha256="old")
+    rows[7].update(ai_status="failed")
+    rows[9].update(body_review_history=[{"action":"manual", "pdf_sha256":"current", "issues":[]}])
+    rows[10].update(body_status="anomaly", anomaly_reason="supplement_or_appendix")
+    rows[11].update(ai_status="exclude")
+    rows[12].update(ai_status="pending")
+    write(ws.index_path, index, immutable=False)
+
+    expected = {
+        "missing_body": ["r0"], "manual_pending": ["r1"], "include": ["r2"], "exclude": ["r3"],
+        "external": ["r4"], "ready_to_decide": ["r5","r11","r12"], "retry_ai": ["r6","r7"],
+        "needs_ai": ["r8"], "manual_body": ["r9"], "confirm_body": ["r10"],
+    }
+    response = fetch("filter=all")
+    counts = response["counts"]
+    assert sum(counts[key] for key in ("prepare", "review", "decided")) == response["total"] == 13
+    assert sum(counts[key] for key in expected) == response["total"]
+    for lane, sids in expected.items():
+        subset = fetch("filter="+lane)
+        assert [r["source_id"] for r in subset["rows"]] == sids
+        assert all(r["category"] == lane for r in subset["rows"])
+    assert [r["source_id"] for r in fetch("filter=decided_stale")["rows"]] == ["r2"]
+    assert [r["source_id"] for r in fetch("filter=suggest_exclude")["rows"]] == ["r11"]
+    hit = fetch("filter=review&q=study+11&anchor=r11&limit=1")
+    assert hit["count"] == 1 and hit["position"] == 0 and hit["counts"]["review"] == 4
+
+    decision = ws.review.decision("r5", {"state":"include"})
+    assert fetch("filter=review&anchor=r11")["position"] == 1
+    assert fetch("filter=decided")["count"] == 3
+    ws.review.decision("r5", {"event_id":decision["event_id"]}, undo=True)
+    assert fetch("filter=suggest_include")["count"] == 1

@@ -6,7 +6,7 @@ Literature-Screen 是面向个人和团队的 Windows 文献筛查工作台。�
 
 ## 第一次使用
 
-1. **安装客户端。** 在下载页展开 **Assets**，选择 `Literature-Screen-Setup-<版本>.exe`。适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime。1.1.0 首发包未签名，发布说明列有 SHA-256 供核对。[1.1.0 发布说明](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0)
+1. **安装客户端。** 在下载页展开 **Assets**，选择 `Literature-Screen-Setup-<版本>.exe`。适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime。发布页列有安装包的签名状态和 SHA-256 校验值。[Windows 发布说明](https://github.com/cHEn525s/Literature-Screen/releases/latest)
 2. **选择工作区。** 首次启动时选一个空文件夹，或选回已有的 Literature-Screen 工作区。只做人工审核可以把 API Key 留空。每轮在「管理项目 → 新建项目」里建一个项目。[首次设置与建项目图解](docs/user-guide.md#install)
 3. **打开第一篇。** 在「文献库与入库」导入 Excel 文献清单，核对预览中的工作表后确认。添加 PDF，再进「筛查与裁决台」选中该篇。中间看正文，右侧查规则，底部写备注并保存决定。[从导入清单到第一次裁决](docs/user-guide.md#first-record)
 
@@ -32,6 +32,8 @@ flowchart TD
 | 新开一轮，接收 Excel、DOI 清单、交接包或 PDF | 文献库与入库 | [建项目、核对导入、补正文](docs/user-guide.md#intake) |
 | 应用项目筛查标准，核对 16 条规则和附件保留条件 | 项目规则 | [选模板、导入 Word 或 YAML、确认差异](docs/user-guide.md#rules) |
 | 逐篇看原文，保存纳入、排除理由和待核实疑点 | 筛查与裁决台 | [定位引文、保存与撤销裁决](docs/user-guide.md#screening) |
+| 查看各阶段还剩多少篇，优先核对 AI 的排除建议 | 筛查与裁决台 → 待人工裁决 | [队列分组、计数和搜索](docs/user-guide.md#review-queues) |
+| 集中处理无法可靠提取文字的 PDF，再把逐页证据导回系统 | 筛查与裁决台 → 外部 AI 判读 | [导出判读包、导入答复和核对引文](docs/user-guide.md#external-review) |
 | 用 AI 辅助筛查一篇或一批，管理范围与费用 | 筛查与裁决台 | [批量设置、暂停和重试](docs/user-guide.md#batch-ai) |
 | 查一篇的补充材料，区分结果、混合文件和纯方案 | 补充材料中心 | [查线索、补件、判断哪些文件交付](docs/user-guide.md#supplements) |
 | 把结论写回 Excel，发给接收方 | 交付与导出 | [查看未通过项、选回填列、打包和登记](docs/user-guide.md#delivery) |

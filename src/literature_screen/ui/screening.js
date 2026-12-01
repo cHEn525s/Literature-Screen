@@ -1,8 +1,8 @@
-import {el, native, saveExport, toast} from './client.js';
+import {el, native, toast} from './client.js';
 import {esc, fmt, modal, on} from './project_ui.js';
 import {ReviewQueue} from './review_queue.js';
 import {ReviewReader} from './review_reader.js';
-import {bindHealth, bodyDetails, bodyNotices, handleHealth} from './body_health.js';
+import {bindHealth, bodyDetails, bodyNotices, bodyShortcut, handleHealth} from './body_health.js';
 
 const labels = {include:'纳入',exclude:'排除',pending:'待核实',unreviewed:'待审'};
 const aiLabels = {include:'AI 建议纳入',exclude:'AI 建议排除',pending:'AI 建议待人工核实',failed:'AI 初筛失败',unscreened:'尚未执行 AI 初筛'};
@@ -45,10 +45,10 @@ export function ruleDetails(rule, evaluation) {
 }
 
 export async function renderScreen(ctx, target) {
-  ctx.title('筛查与裁决台','<div class="progress-bar" title="审阅进度"><i id="reviewProgress"></i></div><span class="hint" id="reviewCount"></span>',
-    '<button class="btn btn-sm" id="toggleQueueBtn">☰ 队列</button><button class="btn btn-sm" id="aiRunInfo" hidden></button><button class="btn btn-primary btn-sm" id="aiBatchBtn">✦ AI 批量初筛</button>');
+  ctx.title('筛查与裁决台','<div class="progress-bar" title="人工裁决进度"><i id="reviewProgress"></i></div><span class="hint" id="reviewCount"></span>',
+    '<button class="btn btn-sm" id="toggleQueueBtn">☰ 队列</button><button class="btn btn-sm" id="aiRunInfo" hidden></button><button class="btn btn-sm" id="externalReviewBtn">外部 AI 判读</button><button class="btn btn-primary btn-sm" id="aiBatchBtn">✦ AI 批量初筛</button>');
   el('projectView').innerHTML = `<div class="screen-grid" id="screenGrid">
-    <section class="queue-pane"><div class="queue-controls"><input class="input" id="qSearch" aria-label="搜索文献" placeholder="搜编号、PMID、题名、癌种…"><div class="filter-chips" id="queueChips"></div></div>
+    <section class="queue-pane"><div class="queue-controls"><input class="input" id="qSearch" aria-label="搜索当前分类文献" placeholder="搜编号、PMID、题名、癌种…"><div class="queue-filters" id="queueChips"></div><div class="hint" id="queueMatches" role="status" hidden></div></div>
     <div class="queue-list" id="reviewQueue"><div id="queueCanvas"></div><div class="hint" id="queueEmpty" hidden>当前队列已审完或没有匹配文献。</div></div></section>
     <section class="reader-pane"><div class="reader-bar"><div class="seg-tabs"><button class="active" data-rtab="body">正文 PDF</button><button data-rtab="attachments">本篇附件 (0)</button></div>
     <div id="pageTools" hidden><button class="btn btn-ghost btn-sm" id="pgPrev" aria-label="上一页">‹</button><span id="pageNum"></span><button class="btn btn-ghost btn-sm" id="pgNext" aria-label="下一页">›</button><select id="pdfZoom" aria-label="缩放"><option value="1">80%</option><option selected value="1.25">100%</option><option value="1.5">120%</option><option value="2">160%</option></select></div></div>
@@ -57,23 +57,30 @@ export async function renderScreen(ctx, target) {
     <button id="btnInclude" class="dec-btn inc">✓ 纳入 <span class="kbd">1</span></button><button id="btnExclude" class="dec-btn exc">× 排除 <span class="kbd">2</span></button><button id="btnPending" class="dec-btn pnd">? 待核实 <span class="kbd">3</span></button></div>
     <div class="decision-note"><input class="input" id="noteInput" maxlength="500" placeholder="选填备注（留空即可直接审阅）"><label><input type="checkbox" id="syncNoteChk"> 写交付表</label></div></div></aside></div>`;
   let data = null, nextRow = null, recordTicket = 0, selectedRule = '', tags = null, undo = null, chain = Promise.resolve();
-  let job = {}, previousJob = '', timer, notice, lastTotal = -1, polling = false;
+  let job = {}, previousJob = '', timer, notice, lastTotal = -1, polling = false, externalCount = 0, pendingActions = 0;
   function action(fn) {
-    chain = chain.then(() => ctx.alive() && fn()).catch(e => { if (ctx.alive()) toast(e.message); });
+    pendingActions++;
+    chain = chain.then(() => ctx.alive() && fn()).catch(e => { if (ctx.alive()) toast(e.message); })
+      .finally(() => { pendingActions--; });
     return chain;
   }
   const queue = new ReviewQueue(ctx, choose, progress);
   const reader = new ReviewReader(ctx, replace);
   function progress(list) {
+    externalCount = list.counts.external || 0;
+    el('externalReviewBtn').textContent = '外部 AI 判读' + (externalCount ? ' · ' + fmt(externalCount) : '');
     if (lastTotal !== list.total) { ctx.count(list.total); lastTotal = list.total; }
-    document.querySelector('[data-view=screen] .nav-count').textContent = fmt(list.counts.unreviewed);
-    const done = list.total-list.counts.unreviewed;
-    el('reviewCount').textContent = '已审 ' + fmt(done) + ' / ' + fmt(list.total) + ' 篇';
+    const done = list.counts.decided;
+    document.querySelector('[data-view=screen] .nav-count').textContent = fmt(list.total - done);
+    el('reviewCount').textContent = '已裁决 ' + fmt(done) + ' / ' + fmt(list.total) + ' 篇';
     el('reviewProgress').style.width = Math.round(100*done/Math.max(1,list.total))+'%';
   }
-  async function choose(row, next) {
+  async function choose(row, next, keepPanel = false) {
+    nextRow = next;
+    if (keepPanel && row?.source_id && data?.record.source_id === row.source_id) return;
     const ticket = ++recordTicket;
-    tags = null; data = null; selectedRule = ''; nextRow = next;
+    const page = data?.record.source_id === row?.source_id ? reader.page : 1;
+    tags = null; data = null; selectedRule = '';
     el('excludeHolder').replaceChildren();
     el('decisionDock').hidden = true;
     if (!row) { reader.bind(null,null); el('evidence').innerHTML = '<p class="hint">从左侧队列选择文献。</p>'; return; }
@@ -84,7 +91,7 @@ export async function renderScreen(ctx, target) {
     el('syncNoteChk').checked = d.current.sync_note;
     el('decisionDock').hidden = false;
     for (const [state,id] of [['include','btnInclude'],['exclude','btnExclude'],['pending','btnPending']]) el(id).classList.toggle('active',d.current.state === state);
-    reader.bind(d, next, target?.sid === row.source_id ? target.page : 1);
+    reader.bind(d, next, target?.sid === row.source_id ? target.page : page);
     target = null;
     el('evidence').scrollTop = 0;
     evidence();
@@ -106,24 +113,27 @@ export async function renderScreen(ctx, target) {
     quotes.forEach((q,i) => {
       const highlighted = q.rule_id === selectedRule || q.effect === 'excludes' || q.effect === 'context' ||
         (tone(q.rule_id) === 'unclear' && !evaluations.get(q.rule_id)?.external_required);
-      const card = `<button class="quote-card" data-quote="${i}"><span class="review-head"><span class="pill ${q.effect==='excludes' ? 'pill-danger' : 'pill-brand'}">${esc(q.rule_id)} · 第 ${q.locations[0].pdf_page} 页</span><span class="quote-jump">定位原文 ↗</span></span><strong>${esc(q.explanation)}</strong>${q.quote_location_note ? `<span class="hint">${esc(q.quote_location_note)}</span>` : ''}<span class="quote-text">“${esc(q.quote_original)}”</span></button>`;
+      const card = `<button class="quote-card" data-quote="${i}"><span class="review-head"><span class="pill ${q.effect==='excludes' ? 'pill-danger' : 'pill-brand'}">${esc(q.rule_id)} · 第 ${q.locations[0].pdf_page} 页</span><span class="quote-jump">${q.page_only ? '查看原页' : '定位原文'} ↗</span></span><strong>${esc(q.explanation)}</strong>${q.quote_location_note ? `<span class="hint">${esc(q.quote_location_note)}</span>` : ''}<span class="quote-text">“${esc(q.quote_original)}”</span></button>`;
       (highlighted ? priorityQuotes : routineQuotes).push(card);
     });
     const identityBits = [`<span class="q-num">#${esc(r.number)}</span>`,
       r.pmid ? `<span>PMID ${esc(r.pmid)}</span>` : '', r.doi ? `<span>DOI ${esc(r.doi)}</span>` : '',
       r.report_type === 'protocol' ? '<span class="pill pill-warn">研究方案</span>' : ''].filter(Boolean).join('');
     const canSingleAi = r.single_ai_eligible ?? r.ai_eligible;
+    const awaitsExternal = r.external_review_eligible;
+    const aiReason = stale ? '当前引文需按新正文与规则重新定位。' :
+      d.ai.reason || '尚未执行 AI 初筛，可点击下方按钮初筛或直接人工裁决。';
     const runOneLabel = r.report_type === 'protocol' ? (d.ai_meta.model ? '重算辅助核实' : '单篇 AI 辅助核实') : (d.ai_meta.model ? '重算本篇' : '初筛本篇');
     el('evidence').innerHTML = `<header class="paper-identity"><div class="paper-identity-meta">${identityBits}</div>
       <h3 class="paper-identity-title">${esc(r.title || r.doi || r.source_id)}</h3></header>
       ${d.body_health && (d.body_health.issues.length || d.body_health.confirmed.length || d.body_health.history.length || d.body_health.report_type === 'protocol') ?
-        `<section class="ai-summary-card ${d.body_health.issues.length ? 'pending' : ''}">${bodyNotices(d.body_health)}${bodyDetails(d,true)}</section>` : ''}
+        `<section class="ai-summary-card ${d.body_health.issues.length ? 'pending' : ''}">${bodyNotices(d.body_health,true)}${bodyDetails(d,true)}</section>` : ''}
+      ${awaitsExternal && !d.ai_meta.result_path ? `<p class="hint">可在顶部「外部 AI 判读」批量导出并导入本篇证据。</p>` : `
       <div class="ai-summary-card ${stale ? 'pending' : ['include','exclude','pending'].includes(r.ai_status) ? r.ai_status : ''}"><div class="review-head"><strong>${stale ? '正文或规则已变化，AI 待重算' : esc(aiLabels[r.ai_status] || aiLabels.unscreened)}</strong><span class="hint">${esc(d.ai_meta.model || '')}</span></div>
-      <p class="review-copy">${esc(stale ? '当前引文需按新正文与规则重新定位。' : d.ai.reason || '尚未执行 AI 初筛，可点击下方按钮初筛或直接人工裁决。')}</p>
+      <p class="review-copy">${esc(aiReason)}</p>
       ${r.ai_status === 'failed' ? aiFailureDetails(d.ai) : ''}
-      <div class="review-actions"><button class="btn btn-sm" id="runOne" ${!canSingleAi ? 'disabled' : ''}>${runOneLabel}</button>
-      ${r.pdf_sha256 ? '<button class="btn btn-ghost btn-sm" id="exportVerifyPackBtn">导出外部验证包</button>' : ''}
-      ${d.body_health?.issues.length ? '' : '<button class="btn btn-ghost btn-sm" id="replacePdfBtn">替换正文</button>'}${r.doi||r.pmid ? '<button class="btn btn-ghost btn-sm" id="screenPublisher">出版社入口 ↗</button>' : ''}</div></div>
+      <div class="review-actions">${canSingleAi ? `<button class="btn btn-sm" id="runOne">${runOneLabel}</button>` : ''}
+      ${d.body_health?.issues.length ? '' : '<button class="btn btn-ghost btn-sm" id="replacePdfBtn">替换正文</button>'}${r.doi||r.pmid ? '<button class="btn btn-ghost btn-sm" id="screenPublisher">出版社入口 ↗</button>' : ''}</div></div>`}
       <section><div class="review-head"><strong>16 项规则速览</strong><span class="hint">绿符合 · 红不利 · 黄待核</span></div><div class="rule-strip">${d.rules.map(k => `<button class="rule-cell ${tone(k.rule_id)} ${k.rule_id === selectedRule ? 'selected' : ''}" data-rule="${k.rule_id}" title="${esc(k.label)}">${k.rule_id}</button>`).join('')}</div>
       ${selected ? ruleDetails(selected, evaluations.get(selectedRule)) : ''}</section>
       <section><div class="review-head"><strong>可定位原文引文</strong><span class="hint">${quotes.length} 条</span></div>
@@ -134,15 +144,7 @@ export async function renderScreen(ctx, target) {
     el('evidence').querySelectorAll('[data-quote]').forEach(b => on(b, () => {
       const q = quotes[Number(b.dataset.quote)]; return reader.show(q.locations[0].pdf_page,q);
     }));
-    el('runOne').onclick = () => budget([r.source_id]);
-    if (el('exportVerifyPackBtn')) el('exportVerifyPackBtn').onclick = () => {
-      const stem = String(r.pmid || r.source_id || r.number || 'paper').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 64) || 'paper';
-      modal('导出外部验证包 (.zip)', `<p>打包文献标识、16 条筛选规则说明、异常信息、相关页高清截图与已有提取文字，便于交给外部 AI 核对。</p>
-        <label class="check-label"><input type="checkbox" id="verifyIncludePdf"> 同时附带原始 PDF 文件</label>`, '导出验证包', async () => {
-        const inc = el('verifyIncludePdf')?.checked ? '1' : '0';
-        await saveExport(ctx.base + 'records/' + r.source_id + '/verification-pack.zip?include_pdf=' + inc, `外部验证包_${stem}.zip`);
-      });
-    };
+    if (el('runOne')) el('runOne').onclick = () => budget([r.source_id]);
     if (el('replacePdfBtn')) on(el('replacePdfBtn'), () => replace());
     bindHealth(el('evidence'), (op, issue) => handleHealth(ctx, r, op, issue, () => replace(),
       () => data === d && queue.reset(queue.index)), page => reader.openBodyPage(page));
@@ -151,6 +153,51 @@ export async function renderScreen(ctx, target) {
       await native('open_url',r.doi ? 'https://doi.org/'+r.doi : 'https://pubmed.ncbi.nlm.nih.gov/'+r.pmid+'/');
     });
     if (el('undoHistory')) el('undoHistory').onclick = () => action(() => revert({sid:r.source_id,id:d.undo_event_id,revision:d.revision}));
+  }
+  function externalPanel() {
+    modal('外部 AI 批量判读', `<p>待外部判读 ${fmt(externalCount)} 篇。仅收录文字无法可靠提取的 PDF。</p>
+      <p>导出的 ZIP 包含清单、原 PDF、提示词和答复模板。</p>
+      <p>解压后可分批提交 PDF 给具备多模态能力的 AI，再将返回的 JSON 导入这里。</p>
+      ${externalCount ? '<label class="field">导出编号区间<input class="input" id="externalRange" maxlength="250" placeholder="留空导出全部，或填写 1-50,72,82"></label>' : ''}
+      <div class="project-actions"><button id="externalExport" class="btn" ${externalCount ? '' : 'disabled'}>导出判读包</button>
+      <button id="externalImport" class="btn btn-primary">导入 JSON 答复</button></div>`);
+    on(el('externalExport'), async () => {
+      const range_expr = el('externalRange').value.trim();
+      const path = await native('pick_external_review_export');
+      if (!path || !ctx.alive()) return;
+      const result = await ctx.call('external-review/export', 'POST', {path,range_expr});
+      if (ctx.alive()) toast(`已导出 ${fmt(result.total)} 篇，其中 ${fmt(result.with_pdf)} 篇附 PDF。`);
+    });
+    on(el('externalImport'), async () => {
+      const paths = await native('pick_files', true);
+      if (!paths.length || !ctx.alive()) return;
+      let imported = 0, unchanged = 0, first = '';
+      const errors = [];
+      for (const path of paths) {
+        try {
+          const result = await ctx.call('external-review/import', 'POST', {path});
+          if (!ctx.alive()) return;
+          imported += result.imported;
+          unchanged += result.unchanged;
+          first ||= result.first_source_id;
+          errors.push(...result.errors.map(item => ({name:item.source_id, reason:item.reason})));
+        } catch (error) {
+          errors.push({name:path.split(/[\\/]/).at(-1), reason:error.message});
+        }
+      }
+      if (!ctx.alive()) return;
+      await queue.reset(queue.index);
+      if (!ctx.alive()) return;
+      modal('外部 AI 导入结果', `<p>已导入 ${fmt(imported)} 篇 · 已有相同结果 ${fmt(unchanged)} 篇 · 未导入 ${fmt(errors.length)} 项</p>
+        ${errors.length ? '<ul>' + errors.map(e => `<li>${esc(e.name)} · ${esc(e.reason)}</li>`).join('') + '</ul>' : ''}`,
+        first ? '查看第一篇' : '', async () => {
+          const list = await ctx.call('records?' + new URLSearchParams({filter:'all', limit:1, anchor:first}));
+          if (!ctx.alive()) return;
+          queue.filter = 'all';
+          queue.query = el('qSearch').value = '';
+          await queue.reset(Math.max(0, list.position));
+        });
+    });
   }
   async function replace(file) {
     const d = data;
@@ -197,7 +244,7 @@ export async function renderScreen(ctx, target) {
     const node = notice; setTimeout(() => node.remove(),4000);
   }
   async function commit(state) {
-    const d = data, index = queue.index;
+    const d = data, index = queue.index, next = nextRow?.source_id, filter = queue.filter, query = queue.query;
     if (!d || (state === 'exclude' && !tags?.size)) return;
     const event = await ctx.call('records/'+d.record.source_id+'/decision','POST',{
       state, exclude_tags:state==='exclude' ? d.rules.filter(k=>tags.has(k.rule_id)).map(k=>k.rule_id) : [],
@@ -205,8 +252,8 @@ export async function renderScreen(ctx, target) {
       rules_sha256:d.rules_sha256, request_id:crypto.randomUUID()});
     if (!ctx.alive()) return;
     undoNotice(event,index);
-    const stays = queue.filter === 'all' || queue.filter === 'anomaly' || queue.filter === state;
-    await queue.reset(index + (stays && nextRow ? 1 : 0));
+    if (queue.filter === filter && queue.query === query && data === d) await queue.reload(next, index);
+    else await queue.refreshCounts();
   }
   async function revert(ref = undo) {
     if (!ref) ref = await ctx.call('decisions/undo-target');
@@ -228,7 +275,9 @@ export async function renderScreen(ctx, target) {
     if (e.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && key==='z') { e.preventDefault(); action(() => revert()); return; }
-    if (e.ctrlKey || e.altKey || e.metaKey || !['1','2','3','enter','escape','j','k','arrowdown','arrowup'].includes(key)) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (data && tags === null && bodyShortcut(el('evidence'), e)) { e.preventDefault(); return; }
+    if (!['1','2','3','enter','escape','j','k','arrowdown','arrowup'].includes(key)) return;
     if (key === 'enter' && tags === null && e.target.closest?.('button') && e.target !== document.body) return;
     e.preventDefault();
     action(async () => {
@@ -249,6 +298,7 @@ export async function renderScreen(ctx, target) {
     try {
       const value = await ctx.call('ai/status');
       if (!ctx.alive()) return;
+      const last = job;
       job = value;
       const blocker = el('aiBlockerStatus');
       if (blocker) {
@@ -261,7 +311,11 @@ export async function renderScreen(ctx, target) {
       button.textContent = job.state==='running' || job.state==='pausing' ? 'AI 初筛 '+job.processed+' / '+job.target : (reasons[job.reason] || '任务记录');
       if (previousJob === job.id+':running' && job.state==='stopped') {
         toast(button.textContent+' · 完成 '+job.success+' 篇，失败 '+job.failed_ids.length+' 篇。');
-        if (data && tags === null && !el('noteInput').value && !el('syncNoteChk').checked) await queue.reset(queue.index);
+      }
+      if (last.id && last.id === job.id && (last.processed !== job.processed || last.state !== job.state)) {
+        const drafting = data && (el('noteInput').value !== data.current.note || el('syncNoteChk').checked !== data.current.sync_note);
+        if (pendingActions || tags !== null || drafting) await queue.refreshCounts();
+        else await queue.reload(data?.record.source_id, queue.index, job.state !== 'stopped');
       }
       previousJob = job.id+(job.state==='pausing' ? ':running' : ':'+job.state);
     } finally { polling = false; }
@@ -337,6 +391,7 @@ export async function renderScreen(ctx, target) {
     el('screenGrid').classList.toggle(narrow ? 'queue-drawer' : 'queue-collapsed');
   };
   el('aiBatchBtn').onclick = () => budget();
+  el('externalReviewBtn').onclick = externalPanel;
   el('aiRunInfo').onclick = jobInfo;
   document.addEventListener('keydown',keyboard);
   ctx.cleanup(() => { clearInterval(timer); queue.dispose(); reader.dispose(); notice?.remove(); document.removeEventListener('keydown',keyboard); });

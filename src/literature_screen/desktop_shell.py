@@ -85,6 +85,14 @@ class NativeBridge:
         os.startfile(file)
         return True
 
+    def pick_external_review_export(self):
+        import webview
+        chosen = self._local_window().create_file_dialog(webview.FileDialog.SAVE, save_filename="外部AI批量判读.zip")
+        if not chosen:
+            return None
+        dest = Path(chosen if isinstance(chosen, str) else chosen[0])
+        return str(dest if dest.suffix else dest.with_suffix(".zip"))
+
     def save_export(self, name, encoded):
         import re
         import webview

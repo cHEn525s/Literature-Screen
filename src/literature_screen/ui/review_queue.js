@@ -2,15 +2,31 @@ import {el, toast} from './client.js';
 import {esc, fmt} from './project_ui.js';
 
 const PAGE = 50, HEIGHT = 84;
-const chips = [['unreviewed','待审'],['ai_exclude','AI 排除'],['anomaly','异常/待核'],['include','已纳入'],['exclude','已排除'],['pending','待核实'],['all','全部']];
+const groups = [
+  ['all', '全部', []],
+  ['prepare', '正文与初筛', [['missing_body','缺正文'], ['confirm_body','待确认正文'], ['external','待外部判读'],
+    ['needs_ai','待 AI 初筛'], ['retry_ai','AI 需重跑'], ['manual_body','人工全文审核']]],
+  ['review', '待人工裁决', [['ready_to_decide','有 AI 建议'], ['manual_pending','人工待核'], ['suggest_include','建议纳入'],
+    ['suggest_exclude','建议排除'], ['suggest_pending','建议待核']]],
+  ['decided', '已裁决', [['include','已纳入'], ['exclude','已排除'], ['decided_stale','证据需复查']]]
+];
 
 function badge(row) {
-  const states = {include:['ok','已纳入'], exclude:['danger','已排除'], pending:['warn','待核实']};
-  if (states[row.decision_status]) return states[row.decision_status];
-  if (row.ai_needs_review) return ['warn','待重算'];
-  if (row.body_status === 'anomaly' && !row.ai_eligible) return ['danger','正文异常'];
-  return {include:['ok','AI 纳入'],exclude:['danger','AI 排除'],pending:['warn','AI 待核'],failed:['warn','AI 失败']}[row.ai_status] ||
-    (row.body_status === 'anomaly' ? ['ok','正文已复核'] : ['neutral','待审']);
+  if (row.category === 'ready_to_decide') {
+    return {include:['ok','AI 建议纳入'],exclude:['danger','AI 建议排除'],pending:['warn','AI 建议待核']}[row.ai_status];
+  }
+  return {
+    include:['ok','已纳入'], exclude:['danger','已排除'], manual_pending:['warn','人工待核'],
+    missing_body:['warn','缺正文'], confirm_body:['warn','待确认正文'], external:['warn','待外部判读'],
+    needs_ai:['neutral','待 AI 初筛'], retry_ai:['warn','AI 需重跑'], manual_body:['neutral','人工全文审核']
+  }[row.category] || ['neutral','待处理'];
+}
+
+function contextBadge(row) {
+  if (row.category !== 'manual_pending' && row.decision_status === 'pending') return '人工待核';
+  if (row.ai_needs_review && ['include','exclude'].includes(row.category)) return '证据需复查';
+  if (!row.ai_needs_review && row.ai_source === 'external_multimodal') return '外部 AI';
+  return '';
 }
 
 export class ReviewQueue {
@@ -18,7 +34,7 @@ export class ReviewQueue {
     this.ctx = ctx;
     this.select = select;
     this.progress = progress;
-    this.filter = 'unreviewed';
+    this.filter = 'review';
     this.query = '';
     this.index = 0;
     this.epoch = 0;
@@ -29,7 +45,15 @@ export class ReviewQueue {
     this.list.onscroll = () => this.schedule();
     this.resize = new ResizeObserver(() => this.schedule());
     this.resize.observe(this.list);
-    el('queueChips').innerHTML = chips.map(([k,s]) => `<button class="chip" data-filter="${k}">${s}</button>`).join('');
+    const chip = ([key, text]) => `<button type="button" class="chip" data-filter="${key}" aria-pressed="false">${text}<span class="queue-chip-count">—</span></button>`;
+    el('queueChips').innerHTML = `<div class="queue-filter-groups">${groups.map(chip).join('')}</div>${groups.filter(g => g[2].length)
+      .map(([key, , filters]) => {
+        const secondary = id => id.startsWith('suggest_') || id === 'decided_stale';
+        const main = filters.filter(([id]) => !secondary(id)).map(chip).join('');
+        const detail = filters.filter(([id]) => secondary(id)).map(chip).join('');
+        return `<div class="queue-filter-options" data-queue-group="${key}" hidden>${main}
+          ${detail ? `<div class="queue-filter-detail">${detail}</div>` : ''}</div>`;
+      }).join('')}`;
     el('queueChips').onclick = event => {
       const value = event.target.closest('[data-filter]')?.dataset.filter;
       if (value) { this.filter = value; this.reset().catch(e => toast(e.message)); }
@@ -54,6 +78,37 @@ export class ReviewQueue {
     cancelAnimationFrame(this.frame);
     this.resize.disconnect();
   }
+  showFilters() {
+    const group = groups.find(([key, , filters]) => key === this.filter || filters.some(([id]) => id === this.filter));
+    const root = el('queueChips');
+    for (const button of root.querySelectorAll('[data-filter]')) {
+      const id = button.dataset.filter;
+      button.classList.toggle('active', id === this.filter);
+      button.classList.toggle('current-group', id === group?.[0]);
+      button.setAttribute('aria-pressed', String(id === this.filter));
+    }
+    for (const options of root.querySelectorAll('[data-queue-group]')) options.hidden = options.dataset.queueGroup !== group?.[0];
+  }
+  updateCounts(data) {
+    for (const button of el('queueChips').querySelectorAll('[data-filter]')) {
+      button.querySelector('.queue-chip-count').textContent = fmt(data.counts[button.dataset.filter]);
+    }
+    const matches = el('queueMatches');
+    matches.hidden = !this.query.trim();
+    matches.textContent = `命中 ${fmt(data.count)} 篇 / 本类共 ${fmt(data.counts[this.filter])} 篇`;
+    this.progress(data);
+  }
+  async refreshCounts() {
+    const epoch = this.epoch;
+    const data = await this.ctx.call('records?' + new URLSearchParams({filter:this.filter,q:this.query,limit:1}));
+    if (this.ctx.alive() && epoch === this.epoch) this.updateCounts(data);
+  }
+  async reload(anchor, fallback = this.index, keepPanel = false) {
+    if (!anchor) return this.reset(fallback, keepPanel);
+    const epoch = this.epoch;
+    const data = await this.ctx.call('records?' + new URLSearchParams({filter:this.filter,q:this.query,anchor,limit:1}));
+    if (this.ctx.alive() && epoch === this.epoch) await this.reset(data.position < 0 ? fallback : data.position, keepPanel);
+  }
   async fetch(index) {
     const offset = Math.floor(index / PAGE) * PAGE;
     const epoch = this.epoch;
@@ -63,7 +118,7 @@ export class ReviewQueue {
         if (this.ctx.alive() && epoch === this.epoch) {
           this.count = data.count;
           this.canvas.style.height = this.count * HEIGHT + 'px';
-          this.progress(data);
+          this.updateCounts(data);
         }
         return data.rows;
       }).catch(error => {
@@ -78,19 +133,21 @@ export class ReviewQueue {
     if (index < 0 || index >= this.count) return null;
     return (await this.fetch(index))[index % PAGE];
   }
-  async reset(index = 0) {
+  async reset(index = 0, keepPanel = false) {
     const epoch = ++this.epoch;
     this.pages.clear();
     this.index = -1;
     this.list.querySelectorAll('.q-item').forEach(e => e.remove());
-    document.querySelectorAll('#queueChips .chip').forEach(b => b.classList.toggle('active', b.dataset.filter === this.filter));
+    this.showFilters();
     await this.fetch(0);
     if (!this.ctx.alive() || this.epoch !== epoch) return;
-    el('queueEmpty').hidden = Boolean(this.count);
+    const empty = el('queueEmpty');
+    empty.hidden = Boolean(this.count);
+    empty.textContent = this.query.trim() ? '本分类没有匹配的文献。' : '本分类暂无文献。';
     if (!this.count) { await this.select(null, null); return; }
-    await this.choose(Math.max(0, Math.min(index, this.count - 1)));
+    await this.choose(Math.max(0, Math.min(index, this.count - 1)), keepPanel);
   }
-  async choose(index) {
+  async choose(index, keepPanel = false) {
     const epoch = this.epoch, ticket = this.ticket = (this.ticket || 0) + 1;
     if (index < 0 || index >= this.count) return;
     const [row,next] = await Promise.all([this.at(index), this.at(index+1)]);
@@ -100,7 +157,7 @@ export class ReviewQueue {
     if (index * HEIGHT < first) this.list.scrollTop = index * HEIGHT;
     else if ((index+1)*HEIGHT > last) this.list.scrollTop = (index+1)*HEIGHT - this.list.clientHeight;
     this.schedule();
-    await this.select(row, next);
+    await this.select(row, next, keepPanel);
   }
   schedule() {
     if (!this.ctx.alive()) return;
@@ -116,8 +173,9 @@ export class ReviewQueue {
     this.canvas.innerHTML = rows.map((r,i) => {
       if (!r) return '';
       const index = first+i, [tone,status] = badge(r);
+      const context = contextBadge(r);
       return `<button class="q-item ${index === this.index ? 'selected' : ''}" data-index="${index}" data-sid="${esc(r.source_id)}" style="top:${index*HEIGHT}px">
-        <span class="q-item-top"><span class="q-num">#${esc(r.number)} · ${esc(r.pmid || '—')}</span><span class="status-dot ${tone}">${status}</span></span>
+        <span class="q-item-top"><span class="q-num">#${esc(r.number)} · ${esc(r.pmid || '—')}</span><span class="q-item-badges"><span class="status-dot ${tone}">${status}</span>${context ? `<span class="q-item-context">${context}</span>` : ''}</span></span>
         <span class="q-title">${esc(r.title || r.doi || r.source_id)}</span></button>`;
     }).join('');
     this.list.setAttribute('aria-label','文献队列，共 ' + fmt(this.count) + ' 篇');

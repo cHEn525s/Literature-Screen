@@ -4,6 +4,8 @@ import {esc, modal, on} from './project_ui.js';
 const actions = {confirm:'人工核对确认', confirm_protocol:'确认为研究方案', replace:'替换正文', recheck:'重新检测',
   manual:'转人工全文审核', reassign:'纠正正文归属', attachment:'改为本篇附件', resume_ai:'恢复 AI 初筛资格'};
 const font = 'font_encoding_artifacts_review';
+const shortcuts = {confirm:'C', confirm_protocol:'P', attachment:'A', replace:'R',
+  recheck:'D', manual:'M', reassign:'G', resume_ai:'U'};
 const typeIssues = new Set(['not_main_article', 'supplement_or_appendix', 'protocol', 'abstract_or_poster']);
 const isConfirm = action => action === 'confirm' || action === 'confirm_protocol';
 const actionLabel = (action, issue, kind = '') => {
@@ -12,21 +14,34 @@ const actionLabel = (action, issue, kind = '') => {
   if (action === 'replace' && ['body_missing','body_unobtainable','pdf_not_found'].includes(issue)) return '补传正文';
   return actions[action];
 };
-const button = (action, issue = '', kind = '') =>
-  `<button class="btn btn-sm" data-body-action="${action}" data-body-issue="${esc(issue)}"${kind ? ` data-body-kind="${esc(kind)}"` : ''}${isConfirm(action) ? ' aria-pressed="false"' : ''}>${actionLabel(action, issue, kind)}</button>`;
+const buttonText = (label, key) => esc(label) + (key ? ` <span class="kbd" aria-hidden="true">${esc(key)}</span>` : '');
+const button = (action, issue = '', kind = '', showShortcuts = false) => {
+  const key = showShortcuts ? shortcuts[action] : '';
+  return `<button class="btn btn-sm" data-body-action="${action}" data-body-issue="${esc(issue)}"${kind ? ` data-body-kind="${esc(kind)}"` : ''}${key ? ` data-body-key="${key}" aria-keyshortcuts="${key}"` : ''}${isConfirm(action) ? ' aria-pressed="false"' : ''}>${buttonText(actionLabel(action, issue, kind), key)}</button>`;
+};
 const date = value => value ? new Date(value).toLocaleString('zh-CN', {hour12:false}) : '—';
 
-export function bodyNotices(health) {
+export function bodyNotices(health, showShortcuts = false) {
   if (!health) return '';
   const summary = health.summary ? `<p class="hint">文件类型：${esc(health.summary.file_type)} · 文字：${esc(health.summary.text_readability)} · AI：${esc(health.summary.ai_eligibility)}</p>` : '';
   const status = health.manual ? '已转人工全文审核' :
     health.report_type === 'protocol' ? '<span class="pill pill-warn">研究方案</span> 已确认报告类型，可按需显式发起单篇 AI 辅助核实' :
     health.confirmed.length ? (health.ai_eligible ? '正文已复核，可用于 AI 初筛' : '已保存部分复核，仍有问题待处理') : '';
   const showSummary = summary && (health.issues.length || health.confirmed.length || health.report_type === 'protocol' || health.manual);
-  return `${status ? `<p class="hint">${status} ${health.can_resume_ai ? button('resume_ai') : ''}</p>` : ''}${showSummary ? summary : ''}
+  return `${status ? `<p class="hint">${status} ${health.can_resume_ai ? button('resume_ai', '', '', showShortcuts) : ''}</p>` : ''}${showSummary ? summary : ''}
     ${health.issues.map(i => `<div class="body-health-notice"><strong>${esc(i.title)}</strong>
       <p class="review-copy">${esc(i.impact)} ${esc(i.next_step)}</p>
-      <div class="project-actions">${i.actions.filter(a => a !== 'manual' || !health.manual).map(a => button(a,i.code,i.kind)).join('')}</div></div>`).join('')}`;
+      <div class="project-actions">${i.actions.filter(a => a !== 'manual' || !health.manual).map(a => button(a,i.code,i.kind,showShortcuts)).join('')}</div></div>`).join('')}`;
+}
+
+export function bodyShortcut(root, event) {
+  if (event.repeat || !/^[a-z]$/i.test(event.key)) return false;
+  const buttons = [...root.querySelectorAll(`[data-body-key="${event.key.toUpperCase()}"]:not(:disabled)`)];
+  if (!buttons.length) return false;
+  const target = buttons.includes(event.target) ? event.target : buttons[0];
+  target.focus({preventScroll:true});
+  if (buttons.length === 1 || target === event.target) target.click();
+  return true;
 }
 
 export function bodyDetails(d, canOpenPage) {
@@ -62,7 +77,9 @@ export function bindHealth(root, act, openPage) {
     if (!selected) return;
     selected.classList.remove('btn-primary');
     selected.setAttribute('aria-pressed', 'false');
-    selected.textContent = actionLabel(selected.dataset.bodyAction, selected.dataset.bodyIssue, selected.dataset.bodyKind);
+    const label = actionLabel(selected.dataset.bodyAction, selected.dataset.bodyIssue, selected.dataset.bodyKind);
+    if (selected.dataset.bodyKey) selected.innerHTML = buttonText(label, selected.dataset.bodyKey);
+    else selected.textContent = label;
     selected = null;
   }
   for (const b of root.querySelectorAll('[data-body-action]')) {
@@ -73,7 +90,8 @@ export function bindHealth(root, act, openPage) {
         selected = b;
         b.classList.add('btn-primary');
         b.setAttribute('aria-pressed', 'true');
-        b.textContent = '再点一次确认';
+        if (b.dataset.bodyKey) b.innerHTML = buttonText('再按一次确认', b.dataset.bodyKey);
+        else b.textContent = '再点一次确认';
         return;
       }
       clearSelection();

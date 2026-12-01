@@ -465,3 +465,96 @@ def test_verification_pack_zip_for_garbled_and_scanned_pdfs(review, tmp_path):
         meta = json.loads(zf.read("metadata.json").decode("utf-8"))
         assert meta["include_pdf"] and meta["rendered_pages"] == [1, 2]
         assert "[该页未提取到可检索文字]" in zf.read("extracted_text.txt").decode("utf-8")
+
+
+def test_external_review_batch_round_trip(review, tmp_path):
+    from copy import deepcopy
+    import io
+    import zipfile
+    from PIL import Image
+
+    ws, call, model_calls, _ = review
+    source = tmp_path / "fixtures/demo-1.pdf"
+    reader = PdfReader(source)
+    writer = PdfWriter()
+    writer.add_page(reader.pages[0])
+    writer.add_page(reader.pages[1])
+    writer.add_blank_page(width=612, height=792)
+    scanned = tmp_path / "scanned.pdf"
+    writer.write(scanned)
+    replace_body(call, "demo-1", scanned)
+    index = ws.index()
+    second = next(r for r in index["records"] if r["source_id"] == "demo-2")
+    second.update(body_status="anomaly", anomaly_reason="garbled_text,supplement_or_appendix")
+    cases = {"demo-3": "supplement_or_appendix,own_doi_conflict", "demo-4": body_health.FONT}
+    for row in index["records"]:
+        if row["source_id"] in cases:
+            row.update(body_status="anomaly", anomaly_reason=cases[row["source_id"]])
+    write(ws.index_path, index, immutable=False)
+
+    assert {r["source_id"] for r in call("records?filter=external")["rows"]} == {"demo-1", "demo-2"}
+    package = tmp_path / "batch.zip"
+    exported = call("external-review/export", "POST", {"path":str(package)})
+    assert exported["total"] == exported["with_pdf"] == 2
+    with pytest.raises(ValueError, match="已存在"):
+        call("external-review/export", "POST", {"path":str(package)})
+    with zipfile.ZipFile(package) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        response = json.loads(archive.read("response_template.json"))
+        assert len(manifest["rules"]) == 16
+        assert "逐字" in archive.read("TASK_PROMPT.md").decode("utf-8")
+        assert "来源记录号" in archive.read("清单.csv").decode("utf-8-sig")
+        entries = {e["source_id"]:e for e in manifest["records"]}
+        assert archive.read(entries["demo-1"]["pdf_file"]) == scanned.read_bytes()
+        assert entries["demo-1"]["pdf_page_count"] == 3
+        assert len(response["results"]) == 1
+    subset = call("external-review/export", "POST", {"path":str(tmp_path/"subset.zip"), "range_expr":"2"})
+    assert subset["total"] == subset["with_pdf"] == 1
+    response["results"].append({**deepcopy(response["results"][0]), "source_id":"demo-2"})
+
+    by_id = {r["source_id"]:r for r in response["results"]}
+    for result in by_id.values():
+        result.update(document_match="matched", summary="模拟外部 AI 根据页面给出的审阅建议。")
+        for check in result["rules"]:
+            check["explanation"] = "需要更多材料复核。"
+    evidence = {check["rule_id"]:check for check in by_id["demo-1"]["rules"]}
+    by_id["demo-1"]["recommendation"] = "exclude"
+    evidence["X02"].update(status="met", evidence=[{"pdf_page":2, "quote":review_samples.QUOTE}])
+    evidence["I01"].update(status="met", evidence=[{"pdf_page":3, "quote":"Example read from the image layer."}])
+    evidence["X04"].update(status="met", evidence=[{"pdf_page":2, "quote":review_samples.QUOTE}])
+    evidence["I02"].update(status="met")  # A claim without evidence stays pending.
+    second_check = by_id["demo-2"]["rules"][0]
+    second_check.update(status="met", evidence=[{"pdf_page":4, "quote":"Invalid physical page"}])
+    path = tmp_path / "answer.json"
+    path.write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+    report = call("external-review/import", "POST", {"path":str(path)})
+    assert report["imported"] == 1 and report["first_source_id"] == "demo-1"
+    assert report["errors"][0]["source_id"] == "demo-2" and "页码" in report["errors"][0]["reason"]
+    assert [row["source_id"] for row in call("records?filter=external")["rows"]] == ["demo-2"]
+    detail = call("records/demo-1")
+    assert detail["ai_meta"]["origin"] == "external_multimodal"
+    assert detail["record"]["ai_status"] == "exclude" and detail["current"]["state"] == "unreviewed"
+    assert detail["ai"]["formal_eligibility"] == "pending" and len(detail["ai"]["rule_evaluations"]) == 16
+    evaluations = {check["rule_id"]:check for check in detail["ai"]["rule_evaluations"]}
+    assert evaluations["X04"]["status"] == evaluations["I02"]["status"] == "unclear"
+    quotes = {q["rule_id"]:q for q in detail["ai"]["evidence"]}
+    exact, visual = quotes["X02"], quotes["I01"]
+    assert exact["source_verified"] and not exact["page_only"] and "start" in exact["locations"][0]
+    assert visual["page_only"] and not visual["source_verified"] and visual["locations"] == [{"pdf_page":3}]
+    sha = detail["record"]["pdf_sha256"]
+    page = call(f"files/{sha}/page?p=2&source_id=demo-1&rule_id=X02&snippet_id={exact['snippet_id']}")
+    with Image.open(io.BytesIO(page)) as image:
+        assert "quote_y" in image.info
+
+    second_check["evidence"][0]["pdf_page"] = 2
+    by_id["demo-2"]["document_match"] = "mismatch"
+    path.write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+    report = call("external-review/import", "POST", {"path":str(path)})
+    assert (report["imported"], report["unchanged"], report["errors"]) == (1, 1, [])
+    other = call("records/demo-2")
+    assert other["record"]["ai_status"] == "pending" and not other["ai"]["evidence"]
+    assert not call("records?filter=external")["rows"]
+    replace_body(call, "demo-1", source)
+    report = call("external-review/import", "POST", {"path":str(path)})
+    assert "正文已更换" in report["errors"][0]["reason"]
+    assert not model_calls

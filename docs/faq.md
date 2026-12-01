@@ -1,13 +1,13 @@
 # Literature-Screen 常见问题
 
-适用于 Windows 客户端 1.1.0。下面按界面上看到的现象查找。[完整图文手册](user-guide.md) · [Windows 安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
+适用于 Windows 客户端 1.2.0。下面按界面上看到的现象查找。[完整图文手册](user-guide.md) · [Windows 安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
 
 ## 安装、更新和项目
 
 | 我看到什么 | 怎样处理 |
 | --- | --- |
-| GitHub 下载页同时有 EXE、`latest.json` 和 Source code | 展开 **Assets**，运行文件名以 `Literature-Screen-Setup-` 开头的 `.exe`。`latest.json` 是客户端用来检查版本的清单。Source code 提供该版本的源码归档。[1.1.0 安装文件与校验值](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0) |
-| Windows 显示「未知发布者」 | 1.1.0 首发安装包未签名。核对发布页的文件名和 SHA-256。如果设备策略禁止运行未签名程序，请联系设备管理员确认可用的安装方式。 |
+| GitHub 下载页同时有 EXE、`latest.json` 和 Source code | 展开 **Assets**，运行文件名以 `Literature-Screen-Setup-` 开头的 `.exe`。`latest.json` 是客户端用来检查版本的清单。Source code 提供该版本的源码归档。[最新版安装文件与校验值](https://github.com/cHEn525s/Literature-Screen/releases/latest) |
+| Windows 显示「未知发布者」 | 1.2.0 安装包未签名。核对发布页的文件名和 SHA-256。如果设备策略禁止运行未签名程序，请联系设备管理员确认可用的安装方式。 |
 | 「软件版本与更新」提示没有发布源，或检查失败 | 先用浏览器打开官方发布清单，确认能看到或下载 JSON。再对照图文手册核对第一栏的完整地址，手动更新渠道的证书栏留空。若网络暂时无法读取清单，可直接从 Releases 下载。[官方发布清单](https://github.com/cHEn525s/Literature-Screen/releases/latest/download/latest.json) · [发布源填写图](user-guide.md#update-source) |
 | 安装或换电脑后，左上角显示「暂无项目」 | 在「设置与环境诊断」核对工作区路径。用「工作区目录 → 更改…」选择原工作区的顶层目录，再用项目下拉框选原批次。如果在迁移，先确认复制的目录含 `settings.json` 和 `projects`。[工作区与备份](user-guide.md#settings) |
 
@@ -17,6 +17,8 @@
 | --- | --- |
 | 清单预览条数不对，或已导入后列表为空 | 在清单预览中选实际承载题录的工作表，并对照样例题名。回到入库页核对左上角项目，将默认的「待补正文」切为「全部」。重复导入时关注提示中的新增数和复用数。[导入预览图](user-guide.md#intake) |
 | PDF 显示「未能唯一匹配」或「已有不同正文」 | 打开 PDF 首页，核对题名、DOI 或 PMID，从确定属于它的文献行补传或替换。如果文件放错篇，在体检提示中按「纠正正文归属」处理。[正文异常怎么处理](user-guide.md#body-check) |
+| 初次导入后「待人工裁决」是空的，或刚裁决的文献移出了列表 | 先点「全部」查题名。待补正文、待确认、待外部判读和待初筛都在「正文与初筛」。已经人工纳入或排除的文献在「已裁决」。[各组的含义与数量](user-guide.md#review-queues) |
+| 扫描 PDF 人眼能读，想请多模态 AI 判读 | 在「待外部判读」核对名单，点右上方「外部 AI 判读」导出判读包，再从同一入口导入 JSON。打开证据卡逐页核对。[批量外部判读步骤](user-guide.md#external-review) |
 | 视觉上读得懂 PDF，「初筛本篇」却不可用 | 查看「体检详情」指出的异常页、检测结果和可用动作。扫描件、缺页或错件要分别处理。能取得更好的正文时先替换。界面提供「转人工全文审核」时，可转人工阅读并保存判断。[体检与人工复核](user-guide.md#body-check) |
 | 已经有 AI 结论，交付页还显示「尚未裁决」 | 在裁决台核对规则和引文，再点「纳入」「排除」或「待核实」。排除要选理由并确认，待核实要留下可追查的疑点。看到「已保存」后可在该篇「裁决历史」复核。[单篇裁决示例](user-guide.md#first-record) |
 | 换正文或改规则后显示「AI 待重算」 | 用新正文和现行规则复核该篇。需要 AI 时点「重算本篇」并检查重新定位的引文。若已有人工裁决，复核后重新保存，回交付页点「重新对账」。 |

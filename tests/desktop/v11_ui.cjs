@@ -98,3 +98,47 @@ test('body notices render main-article confirm and protocol confirm actions with
   assert.match(html, />确认为研究方案</);
   assert.match(html, /文件类型：疑似研究方案.*文字：文字可完整提取.*AI：暂不可进入 AI 初筛/);
 });
+
+test('body shortcuts show their keys and reuse the two-step confirmation', async () => {
+  const {bindHealth, bodyNotices, bodyShortcut} = await import('../../src/literature_screen/ui/body_health.js');
+  const html = bodyNotices({issues:[{code:'protocol', actions:['confirm','confirm_protocol','replace','recheck','manual']}],
+    confirmed:[], history:[]}, true);
+  for (const key of ['C','P','R','D','M']) assert.match(html, new RegExp('aria-keyshortcuts="' + key + '"'));
+  const button = {
+    dataset:{bodyAction:'confirm', bodyIssue:'protocol', bodyKey:'C'},
+    classList:{add() {}, remove() {}}, setAttribute() {}, addEventListener() {},
+    focus() { this.focused = true; }, click() { this.completion = this.onclick(); }
+  };
+  const root = {querySelectorAll: sel => sel === '[data-body-action]' || sel.includes('"C"') ? [button] : []};
+  const calls = [];
+  bindHealth(root, (...args) => calls.push(args));
+  assert.equal(bodyShortcut(root, {key:'c'}), true);
+  await button.completion;
+  assert.equal(button.focused, true);
+  assert.match(button.innerHTML, /再按一次确认/);
+  assert.equal(bodyShortcut(root, {key:'c', repeat:true}), false);
+  assert.deepEqual(calls, []);
+  assert.equal(bodyShortcut(root, {key:'C', target:button}), true);
+  await button.completion;
+  assert.deepEqual(calls, [['confirm','protocol']]);
+});
+
+test('after a queue move the next document is found by source ID before using its old index', async () => {
+  const {ReviewQueue} = await import('../../src/literature_screen/ui/review_queue.js');
+  const queue = Object.create(ReviewQueue.prototype);
+  let position = 2;
+  const refreshed = [];
+  queue.filter = 'ready_to_decide';
+  queue.query = 'study';
+  queue.index = 5;
+  queue.epoch = 1;
+  queue.reset = async (...args) => refreshed.push(args);
+  queue.ctx = {alive: () => true, call: async route => {
+    assert.match(route, /filter=ready_to_decide&q=study&anchor=paper-b&limit=1/);
+    return {position};
+  }};
+  await queue.reload('paper-b');
+  position = -1;
+  await queue.reload('paper-b', 4);
+  assert.deepEqual(refreshed, [[2, false], [4, false]]);
+});

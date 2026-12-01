@@ -308,6 +308,15 @@ class ProjectAPI:
             return {"stats": intake.summary(rows), "count": len(selected), "offset": offset, "rows": page_rows}
         if sub == "records" and method == "GET":
             return ws.screening_queue.page(query)
+        if sub in ("external-review/export", "external-review/import") and method == "POST":
+            from . import external_review
+            path = body.get("path")
+            if not isinstance(path, str) or not Path(path).is_absolute():
+                raise ValueError("请选择本机文件。")
+            with exclusive(ws):
+                if sub.endswith("/export"):
+                    return external_review.export(ws, Path(path), body.get("range_expr", ""))
+                return external_review.import_results(ws, Path(path))
         if sub == "decisions/undo-target" and method == "GET":
             return ws.review.undo_target()
         record = re.fullmatch(r"records/([A-Za-z0-9_-]+)(?:/(decision/undo|decision|replace-body|attachments|body-health|verification-pack\.zip))?", sub or "")

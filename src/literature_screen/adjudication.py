@@ -3,7 +3,7 @@ import re
 import uuid
 
 from deepseek_screening.common import now, read, write
-from . import body_health, rule_word_parser
+from . import body_health, external_review, rule_word_parser
 from .projects import file_digest
 
 SAFE_ID = re.compile(r"[\w.-]{1,160}")
@@ -45,7 +45,14 @@ class ReviewStore:
         for path in (ws.project / "screening/records").glob("*.json"):
             projection = read(path)
             if projection.get("ai_meta"):
-                self.ai[path.stem] = projection["ai_meta"]
+                metadata = projection["ai_meta"]
+                if metadata["ai_status"] == "failed" and not metadata.get("failure_kind") and metadata.get("result_path"):
+                    archived = ws.project / metadata["result_path"]
+                    try:
+                        metadata["failure_kind"] = read(archived).get("diagnostics", {}).get("failure_kind", "")
+                    except (OSError, ValueError):
+                        pass
+                self.ai[path.stem] = metadata
 
     def bases(self):
         stat = self.ws.index_path.stat()
@@ -72,6 +79,8 @@ class ReviewStore:
         health = body_health.state(row)
         value["ai_eligible"] = health["ai_eligible"]
         value["single_ai_eligible"] = health["single_ai_eligible"]
+        value["body_remaining"] = health["remaining"]
+        value["body_manual"] = health["manual"]
         value["report_type"] = health["report_type"]
         events = self.history.get(sid)
         if events:
@@ -82,10 +91,12 @@ class ReviewStore:
         value["supp_status"] = "skipped_excluded" if value.get("decision_status") == "exclude" else supp_status
         ai = self.ai.get(sid)
         if ai:
-            value.update(ai_status=ai["ai_status"], ai_rules_sha256=ai["rules_sha256"], ai_pdf_sha256=ai["pdf_sha256"])
+            value.update(ai_status=ai["ai_status"], ai_rules_sha256=ai["rules_sha256"], ai_pdf_sha256=ai["pdf_sha256"],
+                         ai_source=ai.get("origin", ""), ai_failure_kind=ai.get("failure_kind", ""))
         if value.get("ai_status", "unscreened") != "unscreened":
             value["ai_needs_review"] = (value.get("ai_rules_sha256") != rules_sha or
                                         value.get("ai_pdf_sha256") != value.get("pdf_sha256"))
+        value["external_review_eligible"] = external_review.eligible(value)
         return value
 
     def rows(self):
@@ -204,6 +215,9 @@ class ReviewStore:
         current = self.ai.get(sid)
         if not current:
             return False
+        if (current.get("origin") == "external_multimodal" and current["rules_sha256"] == rules_sha
+                and current["pdf_sha256"] == row.get("pdf_sha256")):
+            return True
         if current.get("version") == fingerprint:
             # Failed attempts are left for the explicit retry flow.
             return True

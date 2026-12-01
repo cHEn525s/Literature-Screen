@@ -365,7 +365,7 @@ class ScreeningRunner:
             return
         if not prepared:
             with self.ws.lock:
-                self.ws.review.publish_ai(sid, {**metadata, "ai_status": "pending"},
+                self.ws.review.publish_ai(sid, {**metadata, "ai_status": "pending", "failure_kind": "text_incomplete"},
                     triage.retain("正文文字不完整，留待人工核实。"))
                 self.save(processed=self.job["processed"]+1, skipped=self.job["skipped"]+1,
                           retry_pending=[s for s in self.job["retry_pending"] if s != sid])
@@ -423,5 +423,5 @@ class ScreeningRunner:
         result = {**triage.retain(FAILURE_MESSAGES[diagnostic["failure_kind"]]), **(result or {}),
                   "decision":"retain", "reason":FAILURE_MESSAGES[diagnostic["failure_kind"]],
                   "screening_recommendation":"pending", "diagnostics": diagnostic}
-        self.ws.review.publish_ai(sid, {**metadata, "ai_status":"failed"}, result)
+        self.ws.review.publish_ai(sid, {**metadata, "ai_status":"failed", "failure_kind":diagnostic["failure_kind"]}, result)
         self.save(processed=self.job["processed"]+1, failed_ids=[*self.job["failed_ids"], sid])
