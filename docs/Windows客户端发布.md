@@ -18,12 +18,12 @@ node --test tests/desktop/v11_ui.cjs
 普通构建用于生成本地测试安装包。正式构建同时提供清单 URL、带版本标签的安装包基址和签名证书指纹。脚本把清单 URL 和证书完整主题写入客户端，签名和验证时间戳后才写 `latest.json`。
 
 ```powershell
-$releaseRoot = 'https://updates.example.test/literature-screen'
+$releaseRoot = 'https://github.com/cHEn525s/Literature-Screen/releases'
 $version = '1.1.0'
 $release = @{
   OutputDir = '.\outputs\windows-release'
-  FeedUrl = "$releaseRoot/latest.json"
-  BaseDownloadUrl = "$releaseRoot/v$version"
+  FeedUrl = "$releaseRoot/latest/download/latest.json"
+  BaseDownloadUrl = "$releaseRoot/download/v$version"
   SignerThumbprint = '<证书指纹>'
   ReleaseNotes = '<更新说明>'
 }
@@ -32,10 +32,10 @@ $release = @{
 
 如工具在便携目录，分别使用 `-InnoCompiler <ISCC.exe 路径>` 和 `-SignTool <signtool.exe 路径>`。正式构建的发布者应与旧版内置的证书完整主题一致，换证书前先比较主题。
 
-## 私有 GitHub 仓库
+## 发布到 GitHub Releases
 
-1. 将审核过的源码提交到确认过的私有仓库，创建与应用版本一致的标签 `v<版本>` 和 Release 草稿。给需要下载安装的同门授予仓库读取权限。
-2. 上传签名安装包及同一次构建的 `latest.json` 到 Release 草稿。核对版本、文件名、签名和 SHA-256，再发布并设为最新 Release。安装入口可用 `https://github.com/<owner>/<repo>/releases/latest`。[GitHub Release 管理](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
-3. 把签名安装包和对应的 `latest.json` 部署到组内批准的 HTTPS 更新源。清单地址和版本下载基址采用上方例子的结构，实际主机和路径由维护者配置。客户端请求这两个文件时无需 GitHub 登录，分发范围由该 HTTPS 服务的网络可达性决定。[GitHub Release 访问权限](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+1. 将审核过的源码提交到仓库，创建与应用版本一致的标签 `v<版本>` 和 Release 草稿。
+2. 上传签名安装包及同一次构建的 `latest.json`。核对版本、文件名、签名和 SHA-256，再发布并设为最新 Release。同门可以从 Assets 下载签名安装包。[安装入口](https://github.com/cHEn525s/Literature-Screen/releases) · [GitHub Release 管理](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+3. 维护固定的清单链接。应用检查更新时读取最新 Release 的 `latest.json`，安装包 URL 指向具体版本标签的资产。两项均可匿名通过 HTTPS 获取。[GitHub Release 下载链接](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
 
-发布后分别用获仓库读取权限的同门账号确认 GitHub 安装入口，用应用更新器确认 HTTPS 发布源可达。用一个独立工作区从前一版本执行应用内升级，核对新版启动、同一项目、材料和已保存决定。
+发布后从未登录 GitHub 的网络会话确认安装入口、清单和安装包可达，再用一个独立工作区从前一版本执行应用内升级，核对新版启动、同一项目、材料和已保存决定。
