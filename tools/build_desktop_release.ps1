@@ -33,6 +33,8 @@ foreach ($item in @($name, $zipName, $setupName, 'Literature-Screen-Setup.exe', 
 }
 & $python -c "import PyInstaller,struct; assert PyInstaller.__version__=='6.16.0' and struct.calcsize('P')==8"
 if ($LASTEXITCODE) { throw '构建需要项目 .venv 中的 64 位 Python 与 PyInstaller 6.16.0。' }
+$tlsPolicy = & $python -X utf8 -c "from pathlib import Path; import ssl; p=Path(ssl.__file__).with_name('codex-rejected-cas.pem'); print(p if p.is_file() else '')"
+if ($LASTEXITCODE) { throw '无法检查构建解释器的 TLS 资源。' }
 
 $iscc = $null
 if (-not $PortableOnly) {
@@ -120,9 +122,21 @@ try {
         [IO.File]::WriteAllText($channel, (@{feed_url=$FeedUrl; publisher=$publisher} | ConvertTo-Json), $utf8)
         $arguments += @('--add-data', ($channel + ';literature_screen/resources'))
     }
+    if ($tlsPolicy) {
+        $arguments += @('--add-data', ($tlsPolicy + ';.'))
+    }
     $arguments += (Join-Path $program 'src\literature_screen\__main__.py')
     & $python @arguments
     if ($LASTEXITCODE) { throw 'PyInstaller 构建失败。' }
+    if ($tlsPolicy -and (Get-FileHash -LiteralPath $tlsPolicy).Hash -ne (Get-FileHash -LiteralPath (Join-Path $bundle '_internal\codex-rejected-cas.pem')).Hash) {
+        throw '冻结包未保留构建解释器的 TLS 拒绝证书。'
+    }
+    $tlsCheck = Start-Process -FilePath (Join-Path $bundle 'Literature-Screen.exe') -ArgumentList '--check-tls' -WindowStyle Hidden -PassThru
+    if (-not $tlsCheck.WaitForExit(30000)) {
+        Stop-Process -Id $tlsCheck.Id -Force
+        throw '冻结程序的 TLS 自检超时。'
+    }
+    if ($tlsCheck.ExitCode -ne 0) { throw '冻结程序无法初始化 HTTPS 客户端，已停止发布构建。' }
 
     Copy-Item -LiteralPath (Join-Path $program 'docs\Windows绿色版使用说明.txt') -Destination (Join-Path $bundle '使用说明.txt')
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -137,6 +151,7 @@ try {
     $audit | Add-Member -NotePropertyName zip_sha256 -NotePropertyValue $digest
     $audit | Add-Member -NotePropertyName app_version -NotePropertyValue $appVersion
     $audit | Add-Member -NotePropertyName inno_setup -NotePropertyValue ([bool]$iscc)
+    $audit | Add-Member -NotePropertyName tls_context -NotePropertyValue $true
     if ($iscc) {
         & $iscc "/DBundleDir=$bundle" "/DAppVersion=$appVersion" "/O$stage" (Join-Path $PSScriptRoot 'installer.iss')
         if ($LASTEXITCODE) { throw 'Inno Setup 构建失败。' }

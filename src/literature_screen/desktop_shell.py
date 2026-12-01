@@ -145,8 +145,17 @@ def run(dev=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="literature-screen", description="Literature-Screen 文献筛查台")
     parser.add_argument("--dev", action="store_true", help="直接加载本机界面资源，按 F5 刷新")
+    parser.add_argument("--check-tls", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if sys.platform != "win32":
         parser.exit(1, "此桌面版本需要 Windows 和 Microsoft Edge WebView2。\n")
+    if args.check_tls:
+        import httpx
+
+        try:
+            with httpx.Client():
+                return 0
+        except (OSError, ValueError):
+            return 1
     run(args.dev)
     return 0
