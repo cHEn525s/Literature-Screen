@@ -105,6 +105,7 @@ def check_update(feed_url="", *, current_version=APP_VERSION, transport=None):
 def verify_authenticode(path, *, expected_publisher=""):
     """Require a Windows-trusted signature and an exact publisher subject or thumbprint."""
     script = (
+        "$ErrorActionPreference = 'Stop'; "
         "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
         "$sig = Get-AuthenticodeSignature -LiteralPath $env:LS_VERIFY_TARGET; "
         "$cert = $sig.SignerCertificate; "
@@ -115,7 +116,9 @@ def verify_authenticode(path, *, expected_publisher=""):
         "Thumbprint=if($cert){[string]$cert.Thumbprint}else{''}"
         "} | ConvertTo-Json -Compress"
     )
-    env = {**os.environ, "LS_VERIFY_TARGET": str(path)}
+    # Windows PowerShell must load its own Security module when launched from PowerShell 7.
+    env = {key: value for key, value in os.environ.items() if key.casefold() != "psmodulepath"}
+    env["LS_VERIFY_TARGET"] = str(path)
     system_root = env.get("SystemRoot")
     powershell = str(Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe") if system_root else "powershell.exe"
     try:
