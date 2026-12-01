@@ -8,7 +8,7 @@
 
 ## 1. 安装并配置工作区
 
-1. 登录有仓库读取权限的 GitHub 账号。打开仓库的 **Releases**，展开已发布版本的 **Assets**，下载 `Literature-Screen-Setup-<版本>.exe` 并安装。Windows 10/11 x64 需要 Microsoft Edge WebView2 Runtime。[Microsoft WebView2 下载](https://developer.microsoft.com/microsoft-edge/webview2/#download)
+1. 登录有仓库读取权限的 GitHub 账号。在 **Releases** 展开已发布版本的 **Assets**，下载 `Literature-Screen-Setup-<版本>.exe` 并安装。Windows 10/11 x64 需要 Microsoft Edge WebView2 Runtime。[下载入口](https://github.com/cHEn525s/Literature-Screen/releases) · [Microsoft WebView2 下载](https://developer.microsoft.com/microsoft-edge/webview2/#download)
 2. 打开 Literature-Screen。在「初始向导（1/3）」选择一个独立的工作区文件夹，例如文档目录下的「文献筛查工作区」。工作区保存项目、导入的文件、裁决和交付包。
 3. 第二步按需填模型 API Key，纯人工审核可以直接点击「下一步」。第三步查看 PDF 引擎状态，点击「完成配置」。ScanSci 可以以后配置。
 
@@ -129,7 +129,7 @@
 
 1. 在「设置与环境诊断 → 软件版本与更新」确认当前版本，点「检查更新」。安装版通常会随组内发布配置好更新源。如维护者让你修改地址，在「发布地址」填入收到的 HTTPS 清单地址，按维护者提供的信息核对发布者。
 2. 如果发现新版本，查看版本和说明，先结束后台任务，再点「下载并安装更新」。应用验证 SHA-256 和 Windows 发布者签名，随后退出、安装并打开新版。
-3. 重开后查看版本和原工作区。如检查失败，先核对网络和更新源。获仓库访问权限的同门也可登录私有 GitHub Releases，下载维护者提供的签名新版安装包。
+3. 重开后查看版本和原工作区。如检查失败，先核对网络和更新源。获仓库访问权限的同门也可登录私有 GitHub Releases，下载维护者提供的签名新版安装包。[私有 Releases](https://github.com/cHEn525s/Literature-Screen/releases)
 
 ![软件版本与更新显示当前 v1.1.0，提供发布地址和检查更新按钮](guide-images/update.png)
 

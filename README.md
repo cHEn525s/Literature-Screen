@@ -21,7 +21,7 @@ flowchart LR
 
 ## 从哪里开始
 
-1. 使用有仓库读取权限的 GitHub 账号打开 **Releases**，从已发布版本的 **Assets** 下载 `Literature-Screen-Setup-<版本>.exe`。客户端支持配有 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。
+1. 使用有仓库读取权限的 GitHub 账号登录，从已发布版本的 **Assets** 下载 `Literature-Screen-Setup-<版本>.exe`。客户端支持配有 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。[下载入口](https://github.com/cHEn525s/Literature-Screen/releases)
 2. 双击安装。首次启动时选一个独立工作区保存项目、材料和交付版本。只做人工审核时可以把 API Key 留空。
 3. 打开「文献库与入库」，新建项目并导入清单。按下面的入口完成该批次。
 
