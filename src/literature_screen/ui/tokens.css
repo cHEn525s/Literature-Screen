@@ -1,0 +1,78 @@
+/* Literature-Screen v1.0 Design Tokens — Clean Minimalist Academic Light Theme */
+:root {
+  /* Surfaces */
+  --bg-app: #f8f9fb;
+  --bg-sidebar: #f4f5f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f5f7fa;
+  --bg-hover: #edf0f4;
+  --bg-active: #e6eff5;
+  --bg-pdf-canvas: #f1f3f6;
+
+  /* Borders */
+  --border-subtle: #e7ebf0;
+  --border-default: #d6dde6;
+  --border-strong: #bcc6d4;
+
+  /* Typography — High-clarity Windows & bilingual hierarchy */
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+
+  /* Brand & Semantic Palette (Refined low-saturation tones) */
+  --brand: #1b5c7c;
+  --brand-hover: #144963;
+  --brand-soft: #ebf3f8;
+  --brand-border: #c2dae7;
+
+  --ok: #1b734e;
+  --ok-soft: #ecf7f1;
+  --ok-border: #bfe3d0;
+
+  --warn: #9c6111;
+  --warn-soft: #fef6e7;
+  --warn-border: #f0d7a7;
+
+  --danger: #b53830;
+  --danger-soft: #fdf0ef;
+  --danger-border: #f3c4c0;
+
+  --neutral-badge: #475569;
+  --neutral-soft: #eef1f5;
+  --neutral-border: #dce2ea;
+
+  /* Clean Unified Font Stacks (No cramped YaHei UI) */
+  --font-sans: "Segoe UI Variable Text", "Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-editorial: "Georgia", "Cambria", "Times New Roman", "Source Han Serif SC", "Songti SC", serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  /* Radii & Elevation */
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.13);
+
+  /* Spacious Desktop Layout Dimensions */
+  --sidebar-w: 248px;
+  --topbar-h: 52px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  font-family: var(--font-sans); font-size: 14px; line-height: 1.58;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.005em;
+  color: var(--text-primary); background: var(--bg-app);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #d0d7e2; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #adb8c8; }
+::-webkit-scrollbar-track { background: transparent; }

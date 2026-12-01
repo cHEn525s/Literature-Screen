@@ -1,0 +1,67 @@
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#203b4b;background:#f3f6f8;font-size:15px}*{box-sizing:border-box}body{margin:0}header{background:#12364b;color:white;padding:27px 0 29px}header p{color:#cfdee5;margin:8px 0 0}.eyebrow{font-size:12px;letter-spacing:2px}h1{font-size:28px;margin:8px 0}h2{font-size:19px;margin:0}.wrap{max-width:1260px;margin:auto;padding-left:24px;padding-right:24px}main{padding-top:22px;padding-bottom:60px}.card,.project-bar{background:white;border:1px solid #d9e3e9;border-radius:12px;padding:23px;margin-bottom:18px}.project-bar{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap}.project-bar label{min-width:280px}label{display:flex;flex-direction:column;gap:8px;font-weight:600;font-size:14px}button,.button,input,select,textarea{font:inherit;border-radius:6px}button,.button{background:#fff;border:1px solid #b5c8d1;padding:9px 15px;color:#204c5b;cursor:pointer;text-decoration:none;display:inline-block;white-space:nowrap}button:disabled{cursor:wait;opacity:.55}.primary{background:#176e77;color:white;border-color:#176e77}input,select,textarea{border:1px solid #b9cbd4;padding:9px;background:white;color:#203b4b;max-width:100%}select{min-width:180px}textarea{resize:vertical}summary{cursor:pointer;font-weight:600}.form-row{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-top:18px}.form-row label{flex:1;min-width:220px}.section-title{display:flex;gap:12px;align-items:center}.step{background:#e3f1f0;color:#176e77;width:31px;height:31px;display:grid;place-items:center;border-radius:50%;font-weight:bold}.muted,.small{color:#607782}.small{font-size:12px;overflow-wrap:anywhere}.import-grid{display:grid;grid-template-columns:1fr;gap:16px;margin:20px 0}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:17px 0}.actions input{margin-left:auto;min-width:260px}.mapping{display:flex;gap:13px;flex-wrap:wrap;padding:15px;background:#f3f7f9;margin:16px 0;border-radius:8px}.mapping label{min-width:140px}.table-wrap{overflow:auto;max-height:650px;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:13px 12px;border-bottom:1px solid #dfe7ec;vertical-align:top}th{background:#edf3f6;position:sticky;top:0;z-index:1}td.title{min-width:280px;max-width:470px;overflow-wrap:anywhere}td.actions-cell{min-width:180px}td p{margin:6px 0}.status{padding:4px 8px;border-radius:5px;font-size:12px;background:#fff1ce;color:#7d5b13;display:inline-block}.status.ready{background:#e1f1e9;color:#256248}.metadata-form{display:grid;gap:10px;margin-top:13px;min-width:240px}.metadata-form input{width:100%}.row-upload{margin:9px 0}.row-upload input{font-size:12px;padding:4px;width:200px}.actions-cell .button,.actions-cell button{font-size:12px;padding:6px 9px;margin-bottom:7px}.unmatched-card{border:1px solid #e5d29d;background:#fffaf0;padding:15px;margin-top:12px;border-radius:8px}.unmatched-card select{max-width:70%;margin-right:8px}#notice{position:sticky;top:8px;z-index:8;white-space:pre-wrap}#notice:not(:empty){background:#e8f3ee;border:1px solid #aacdbb;border-radius:8px;padding:12px 16px;margin-bottom:16px}#notice.error{background:#fff0ed;border-color:#d8aaa2;color:#983827}[hidden]{display:none!important}@media(max-width:760px){.wrap{padding-left:13px;padding-right:13px}.card{padding:17px}.import-grid{grid-template-columns:1fr}.project-bar{gap:12px}.project-bar label{min-width:100%;width:100%}.actions input{margin-left:0;min-width:100%}}
+
+.channel{display:flex;flex-direction:row;align-items:center;gap:8px;max-width:100%}.actions .channel input{width:17px;height:17px;min-width:17px;max-width:17px;flex:0 0 17px;margin:0;padding:0}#downloadProgress{white-space:pre-wrap}
+
+/* Keep the project selector and its action on the same control baseline. */
+.project-bar select,.project-bar .button{height:42px;font-size:14px;line-height:22px}.project-bar .button{display:inline-flex;align-items:center;justify-content:center}.project-bar #projectInfo{display:flex;align-items:center;min-height:42px}
+#previewRows{overflow-x:scroll;overflow-y:auto}
+.preview-scroll-top{display:block;width:100%;max-width:none;margin:5px 0 8px;padding:0;cursor:ew-resize;accent-color:#176e77}
+.source-preview{width:max-content;min-width:100%}
+.source-preview th,.source-preview td{min-width:150px;max-width:400px;overflow-wrap:anywhere}
+.source-preview thead th{z-index:2}
+.source-preview th:first-child{min-width:72px;max-width:72px;left:0;z-index:3}
+.source-preview tbody th:first-child{position:sticky;top:auto;background:#fff;z-index:2}
+.danger-outline{margin-left:auto;color:#a33838;border-color:#c88b8b}
+.danger{background:#a33838;color:#fff;border-color:#a33838}
+#deleteDialog{width:min(460px,calc(100% - 32px));border:1px solid #d9e3e9;border-radius:12px;padding:24px;color:#203b4b;box-shadow:0 14px 44px #12364b40}
+#deleteDialog::backdrop{background:#102d3b80}
+#deleteDialog h2{margin-bottom:14px}
+#deleteDialog .actions{justify-content:flex-end;margin-bottom:0}
+.delete-error{color:#a33838;min-height:1.2em}
+
+.pdf-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:22px 0 15px}.pdf-total{border:1px solid #d4e7e5;background:#f3f9f8;border-radius:10px;padding:18px 22px}.pdf-total>span{font-size:14px;color:#496b70}.pdf-total p{display:flex;align-items:baseline;gap:9px;margin:8px 0 0}.pdf-total strong{font-size:32px;line-height:1.2;color:#176e77}.manual-total{background:#fffbf2;border-color:#eadfbe}.manual-total strong{color:#8b641c}.download-run-state{display:flex;align-items:center;gap:9px;padding:10px 13px;background:#f3f6f8;border-radius:7px;font-size:14px;color:#607782}.download-run-state:before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#9aadb7}.download-run-state.active:before{background:#176e77}.table-filters{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin-top:20px}.table-filters label{font-size:13px}.table-filters select{min-width:210px}.table-filters .filter-search{flex:1;max-width:420px}.table-filters input{width:100%}.table-filters>span{margin-left:auto;padding-bottom:10px}#downloadTasks td:first-child{width:45%;overflow-wrap:anywhere}#downloadTasks td:nth-child(2){min-width:170px}#downloadTasks details{max-width:380px}#downloadTasks summary{font-weight:normal;color:#607782}#downloadTasks .status{white-space:normal}#recordStatusFilter{min-width:220px}@media(max-width:600px){.pdf-overview{gap:10px}.pdf-total{padding:15px}.pdf-total strong{font-size:28px}.table-filters label,.table-filters .filter-search{width:100%;max-width:none}.table-filters select{width:100%}.table-filters>span{margin-left:0}}
+
+.actions .record-status-filter{flex-direction:row;align-items:center;gap:10px;white-space:nowrap}
+
+/* Project list is a compact inventory: number, paper title, and PDF status. */
+#records .compact-records{table-layout:fixed;font-size:14px;min-width:540px}
+#records .compact-records th,#records .compact-records td{padding:10px 12px;vertical-align:middle;line-height:1.5}
+#records .compact-records th:first-child{width:80px;white-space:nowrap}
+#records .compact-records th:last-child{width:210px;white-space:nowrap}
+#records .compact-records td.title{min-width:0;max-width:none;font-weight:400;overflow-wrap:anywhere}
+#records .compact-records .status{font-size:12px;padding:3px 8px;white-space:nowrap}
+@media(max-width:760px){#records .compact-records th:first-child{width:64px}#records .compact-records th:last-child{width:180px}}
+
+/* Compact acquisition rows with per-channel retrieval indicators. */
+#downloadTasks .compact-downloads{table-layout:fixed;min-width:860px;font-size:14px}
+#downloadTasks .compact-downloads th,#downloadTasks .compact-downloads td{padding:10px 12px;vertical-align:middle;line-height:1.5}
+#downloadTasks .compact-downloads th:first-child,#downloadTasks .compact-downloads td:first-child{width:80px;overflow-wrap:anywhere}
+#downloadTasks .compact-downloads th:nth-child(2),#downloadTasks .compact-downloads td:nth-child(2){width:auto;min-width:0;overflow-wrap:anywhere}
+#downloadTasks .compact-downloads th:nth-child(3){width:28%}
+#downloadTasks .compact-downloads th:nth-child(4){width:210px}
+#downloadTasks .compact-downloads th:last-child{width:270px}
+#downloadTasks .compact-downloads .status{font-size:12px;padding:3px 8px;white-space:nowrap}
+.channel-badges{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.channel-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:1px solid #dce5eb;border-radius:5px;font-size:11px;line-height:1.4;background:#f2f5f8;color:#75808b}
+.channel-badge.obtained{background:#e1f1e9;color:#256248;border-color:#b9dcc6}
+.channel-dot{width:6px;height:6px;flex:none;border-radius:50%;background:#9aadb7}.obtained .channel-dot{background:#38866b}
+@media(max-width:760px){#downloadTasks .compact-downloads th:first-child,#downloadTasks .compact-downloads td:first-child{width:64px}#downloadTasks .compact-downloads th:nth-child(4){width:180px}#downloadTasks .compact-downloads th:last-child{width:260px}}
+
+#downloadTasks .download-title,#downloadTasks .download-doi{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.material-refresh{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:24px;margin-top:16px;padding-top:14px;border-top:1px solid #dce5eb}
+
+#downloadTasks .compact-downloads thead th{text-align:center}
+
+.project-bar{gap:12px}.project-bar label{width:min(520px,100%)}.project-bar #renameProject{height:42px;font-size:14px}
+#renameDialog{width:min(460px,calc(100% - 32px));padding:24px;border:1px solid #d9e3e9;border-radius:12px;color:#20374a;box-shadow:0 14px 44px #20374a22}
+#renameDialog::backdrop{background:#20374a55}#renameDialog h2{margin:0 0 20px}#renameDialog input{width:100%}#renameDialog .actions{justify-content:flex-end;margin-bottom:0}.rename-error{font-size:13px;color:#a33838}
+
+/* Align acquisition headers, text and badge groups on the same column centers. */
+#downloadTasks .compact-downloads th,#downloadTasks .compact-downloads td{text-align:center;vertical-align:middle}
+#downloadTasks .compact-downloads .download-title,#downloadTasks .compact-downloads .download-doi{text-align:center}
+#downloadTasks .compact-downloads .channel-badges{justify-content:center}
+
+.upload-result{padding:10px 0;border-top:1px solid #dce5eb;font-size:13px;overflow-wrap:anywhere}.upload-result b,.upload-result span{display:block}.upload-result span{margin-top:3px;color:#486578}.upload-result.error span{color:#a33838}
+
+.unmatched-card .remove-unmatched{margin-left:8px;color:#a33838;border-color:#c88b8b}@media(max-width:760px){.unmatched-card .remove-unmatched{margin-top:8px}}

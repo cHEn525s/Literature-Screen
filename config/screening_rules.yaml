@@ -1,0 +1,540 @@
+version: '1.2'
+authoritative_source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+rules:
+- rule_id: I01
+  label: 确诊肺癌人群
+  type: inclusion
+  source_paragraph: P11
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: 已确诊肺癌的患者，包括非小细胞或小细胞肺癌；术后、术前及复发/转移治疗均可；是否基因突变都纳入。高危健康人、筛查人群或良恶性混合且不能单独确认癌症人群者不纳入。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 符合纳入要求
+    not_met: 有证据不符合纳入要求
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 已确诊肺癌的患者，包括非小细胞或小细胞肺癌；术后、术前及复发/转移治疗均可；是否基因突变都纳入。高危健康人、筛查人群或良恶性混合且不能单独确认癌症人群者不纳入。
+  operational_definition: 核对当前报告实际研究人群的肺癌确诊依据；混合人群须可单独确认。
+  assessment_object: current_report
+  examples:
+    supports_target: 经病理确诊NSCLC或SCLC。
+    does_not_establish_target: 仅有高危筛查人群不能证明肺癌确诊。
+  support_requirements:
+    met:
+    - population_diagnosis
+    not_met:
+    - article_content
+- rule_id: I02
+  label: 当前报告的前瞻真实随机治疗及实际组别结果
+  type: inclusion
+  source_paragraph: P13
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: 前瞻性随机分配治疗的临床试验。Methods应有真实的随机分组证据，Results应有实际入组患者和随机治疗组的结果。仅写“prospective”或“controlled”不等于随机。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 符合纳入要求
+    not_met: 有证据不符合纳入要求
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 前瞻性随机分配治疗的临床试验。Methods应有真实的随机分组证据，Results应有实际入组患者和随机治疗组的结果。仅写“prospective”或“controlled”不等于随机。
+  operational_definition: 当前报告须有真实随机分配治疗的Methods和实际随机治疗组Results；母试验的设计标签不能替代当前报告资格。
+  assessment_object: current_report
+  examples:
+    supports_target: Methods有随机序列/分配方法，Results有实际随机组。
+    does_not_establish_target: 题名randomized或母试验随机不能单独证明当前衍生报告满足本条。
+  support_requirements:
+    met:
+    - methods_randomization
+    - actual_randomized_results
+    not_met:
+    - article_content
+- rule_id: I03
+  label: 抗癌治疗比较
+  type: inclusion
+  source_paragraph: P15
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: 比较抗癌治疗方案，如药物、放疗、手术、消融及联合治疗，含辅助/新辅助、维持及姑息抗癌治疗。可比较剂量、疗程或手术方式。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 符合纳入要求
+    not_met: 有证据不符合纳入要求
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 比较抗癌治疗方案，如药物、放疗、手术、消融及联合治疗，含辅助/新辅助、维持及姑息抗癌治疗。可比较剂量、疗程或手术方式。
+  operational_definition: 检查当前比较干预的目的是否治疗肺癌，不限期别、药物类别和治疗阶段。
+  assessment_object: current_report
+  examples:
+    supports_target: 抗癌药物与安慰剂、不同手术/放疗方案比较。
+    does_not_establish_target: 镇痛或引流本身不能证明抗癌治疗比较。
+  support_requirements:
+    met:
+    - intervention_purpose
+    not_met:
+    - article_content
+- rule_id: I04
+  label: 当前原始随机治疗实际结果报告
+  type: inclusion
+  source_paragraph: P17
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: 原始随机治疗结果报告，已报告实际结果。仅有注册资料、设计描述、未来拟入组人数或预期结果不够。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 符合纳入要求
+    not_met: 有证据不符合纳入要求
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 原始随机治疗结果报告，已报告实际结果。仅有注册资料、设计描述、未来拟入组人数或预期结果不够。
+  operational_definition: 同时证明实际结果和当前报告的原始随机治疗结果报告角色；Original research标签及任何实际数据均不足以单独证明原始角色。
+  assessment_object: current_report
+  examples:
+    supports_target: 当前随机治疗主要/原始结果报告并有实际数据。
+    does_not_establish_target: 母试验为RCT的二次分析有数据，仍不能单凭有结果判met。
+  support_requirements:
+    met:
+    - current_report_role
+    - actual_randomized_results
+    not_met:
+    - article_content
+- rule_id: I05
+  label: 英文完整正文
+  type: inclusion
+  source_paragraph: P19
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: 英文发表的完整论文。英文标题或英文摘要不能证明正文为英文；须核实实际全文语言。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 符合纳入要求
+    not_met: 有证据不符合纳入要求
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 英文发表的完整论文。英文标题或英文摘要不能证明正文为英文；须核实实际全文语言。
+  operational_definition: 核对全文语言及正文完整性；单句英文只佐证局部，结合正文准入和全篇覆盖。
+  assessment_object: current_report
+  examples:
+    supports_target: 完整正文各部分为英文。
+    does_not_establish_target: 英文题名或摘要不能证明全文语言。
+  support_requirements:
+    met:
+    - full_text_language
+    not_met:
+    - article_content
+- rule_id: X01
+  label: 试点或可行性研究
+  type: exclusion
+  source_paragraph: P21
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • Pilot/试点、feasibility/可行性研究；protocol、研究计划或进度介绍。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: Pilot/试点、feasibility/可行性研究
+  operational_definition: 只判研究是否定位为pilot/feasibility，结合目的和设计；不以期别或人数代替目的判读。
+  assessment_object: current_report
+  examples:
+    supports_target: 研究主要目的明确为可行性或试点。
+    does_not_establish_target: III期、大样本、随机或Phase II均不能单独证明本条命中或未命中。
+  support_requirements:
+    met:
+    - study_objectives
+    not_met:
+    - study_objectives
+- rule_id: X02
+  label: 方案、研究计划或进度介绍
+  type: exclusion
+  source_paragraph: P21
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • Pilot/试点、feasibility/可行性研究；protocol、研究计划或进度介绍。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: protocol、研究计划或进度介绍
+  operational_definition: 只判当前文献是否为方案/计划/进度；实际结果须是本报告随机治疗结果，不把预期人数当已入组。
+  assessment_object: current_report
+  examples:
+    supports_target: 仅描述未来研究方案和预计入组。
+    does_not_establish_target: 已报告实际治疗结果的完整论文不因引用protocol而命中。
+  support_requirements:
+    met: &id001
+    - article_content
+    not_met: *id001
+- rule_id: X03
+  label: 事后、二次、亚组、合并或衍生分析
+  type: exclusion
+  source_paragraph: P22
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • Post hoc、secondary、subgroup、pooled等事后、二次、亚组、合并或衍生分析；同一RCT的后续随访/更新报告、重复发表或重刊，按本项目既定筛选口径排除。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: Post hoc、secondary、subgroup、pooled等事后、二次、亚组、合并或衍生分析
+  operational_definition: 只判当前报告主要角色是否衍生分析；原始全组报告附带预设亚组不自动命中。
+  assessment_object: current_report
+  examples:
+    supports_target: 当前报告明确对母试验数据作二次/事后分析。
+    does_not_establish_target: 主要原始RCT结果报告含预设亚组表不等于整篇亚组报告。
+  support_requirements:
+    met:
+    - analysis_type
+    not_met:
+    - current_report_role
+- rule_id: X04
+  label: 同一RCT后续随访或更新报告
+  type: exclusion
+  source_paragraph: P22
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • Post hoc、secondary、subgroup、pooled等事后、二次、亚组、合并或衍生分析；同一RCT的后续随访/更新报告、重复发表或重刊，按本项目既定筛选口径排除。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: true
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 同一RCT的后续随访/更新报告
+  operational_definition: 核查当前报告与前报关系；final analysis或随访成熟本身不够；未完成跨记录检查为unclear。
+  assessment_object: current_report
+  examples:
+    supports_target: 确认已有该RCT先前实际结果报告且本篇为后续更新。
+    does_not_establish_target: final analysis字样或未找到前报都不能自动定性。
+  support_requirements:
+    met: &id002
+    - report_relationship
+    not_met: *id002
+- rule_id: X05
+  label: 重复发表或重刊
+  type: exclusion
+  source_paragraph: P22
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • Post hoc、secondary、subgroup、pooled等事后、二次、亚组、合并或衍生分析；同一RCT的后续随访/更新报告、重复发表或重刊，按本项目既定筛选口径排除。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: true
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 重复发表或重刊
+  operational_definition: 核查当前报告与其他发表的内容和身份关系，保留检查范围。
+  assessment_object: current_report
+  examples:
+    supports_target: 明确同一报告重复发表或重刊。
+    does_not_establish_target: 同一RCT的不同报告不能仅因试验号相同视为重复发表。
+  support_requirements:
+    met: &id003
+    - report_relationship
+    not_met: *id003
+- rule_id: X06
+  label: 单臂、非随机、回顾性或观察性研究
+  type: exclusion
+  source_paragraph: P23
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • 单臂或非随机试验、回顾性/观察性研究、综述/荟萃分析、评论、病例报告、仅有会议摘要及撤稿文献。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 单臂或非随机试验、回顾性/观察性研究
+  operational_definition: 检查当前研究/报告的分析设计，区分母试验随机与当前回顾性分析；不要只描述非随机主研究。
+  assessment_object: current_report
+  examples:
+    supports_target: 当前研究为非随机单臂或回顾性观察研究。
+    does_not_establish_target: 母试验为随机不能单独证明当前分析不是回顾性；与X03可分别记录。
+  support_requirements:
+    met:
+    - analysis_type
+    not_met:
+    - methods_randomization
+- rule_id: X07
+  label: 综述、荟萃分析、评论、病例报告或仅会议摘要
+  type: exclusion
+  source_paragraph: P23
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • 单臂或非随机试验、回顾性/观察性研究、综述/荟萃分析、评论、病例报告、仅有会议摘要及撤稿文献。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 综述/荟萃分析、评论、病例报告、仅有会议摘要
+  operational_definition: 只判列举的文献类型，不扩大成所有非主要报告或所有非完整原始报告。
+  assessment_object: current_report
+  examples:
+    supports_target: 文献是病例报告或仅会议摘要。
+    does_not_establish_target: 完整衍生研究论文不因非母试验首报自动同时命中本条。
+  support_requirements:
+    met: &id004
+    - article_content
+    not_met: *id004
+- rule_id: X08
+  label: 撤稿文献
+  type: exclusion
+  source_paragraph: P23
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • 单臂或非随机试验、回顾性/观察性研究、综述/荟萃分析、评论、病例报告、仅有会议摘要及撤稿文献。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: true
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 撤稿文献
+  operational_definition: 当前仅单篇PDF输入，状态保留unclear并生成外部核查任务；无撤稿水印不证明未撤稿。
+  assessment_object: current_report
+  examples:
+    supports_target: 外部权威记录确认撤稿后由独立核查记录处理。
+    does_not_establish_target: PDF未见撤稿标志不能判not_met。
+  support_requirements:
+    met: &id005 []
+    not_met: *id005
+- rule_id: X09
+  label: 仅非抗癌治疗干预
+  type: exclusion
+  source_paragraph: P24
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • 仅做筛查/诊断、营养/护理、康复/运动、止吐/止痛等支持治疗，或麻醉、引流、伤口关闭等围术期辅助干预；研究目的不是癌症治疗。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: • 仅做筛查/诊断、营养/护理、康复/运动、止吐/止痛等支持治疗，或麻醉、引流、伤口关闭等围术期辅助干预；研究目的不是癌症治疗。
+  operational_definition: 检查当前比较目的是否仅诊断、支持治疗、围术期辅助等；伴随支持治疗不等于整个抗癌试验不合格。
+  assessment_object: current_report
+  examples:
+    supports_target: 仅比较镇痛方案而非抗癌治疗。
+    does_not_establish_target: 抗癌药联合常规支持治疗不因supportive一词自动排除。
+  support_requirements:
+    met: &id006
+    - intervention_purpose
+    not_met: *id006
+- rule_id: X10
+  label: 获批介绍、审批综述或宣传稿
+  type: exclusion
+  source_paragraph: P25
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • FDA/EMA等获批介绍、审批综述或公司宣传稿；只有英文摘要而正文非英文的论文。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: FDA/EMA等获批介绍、审批综述或公司宣传稿
+  operational_definition: 依据文章目的和内容判断；Original research栏目标签不能独立证明不是审批介绍/宣传。
+  assessment_object: current_report
+  examples:
+    supports_target: 当前稿件主要介绍药物获批/审批过程或宣传。
+    does_not_establish_target: 只有Original research标签不足以证明本条not_met。
+  support_requirements:
+    met: &id007
+    - article_content
+    not_met: *id007
+- rule_id: X11
+  label: 英文摘要而正文非英文
+  type: exclusion
+  source_paragraph: P25
+  source_sha256: b345f52350c71d9105d82607f17a38fd8337bf60e2f8afa51741ca40deac6de4
+  verbatim: • FDA/EMA等获批介绍、审批综述或公司宣传稿；只有英文摘要而正文非英文的论文。
+  required_evidence: current report full text with page, exact quotation, context
+    and brief interpretation
+  external_or_cross_record: false
+  allowed_statuses:
+  - met
+  - not_met
+  - unclear
+  not_applicable_allowed: false
+  status_definition:
+    met: 命中排除条件
+    not_met: 有证据未命中排除条件
+    unclear: 证据不足/跨记录或外部核查未完成；没有发现不等于不存在
+  interpretation_ref: docs/rule_interpretations.md
+  target_clause: 只有英文摘要而正文非英文的论文
+  operational_definition: 核对正文语言，不根据摘要、作者国家或期刊名推断。
+  assessment_object: current_report
+  examples:
+    supports_target: 英文摘要但正文为非英文。
+    does_not_establish_target: 英文题名不能证明本条未命中。
+  support_requirements:
+    met: &id008
+    - full_text_language
+    not_met: *id008
+descriptive_rules:
+- source_paragraph: P28
+  verbatim: 下载标准看实际内容：如果正文“有结果”指有本试验实际数据、结果表或结果图。正文PDF和对应的结果附件都要保存。
+  type: descriptive
+- source_paragraph: P29
+  verbatim: 附件类型很多，不是都要下载的，只有是实际结果补充的附件才需要下载。
+  type: descriptive
+- source_paragraph: P30
+  verbatim: 附件内容
+  type: descriptive
+- source_paragraph: P31
+  verbatim: 处理方式
+  type: descriptive
+- source_paragraph: P32
+  verbatim: 含实际结果
+  type: descriptive
+- source_paragraph: P33
+  verbatim: 下载。包括补充疗效/生存结果、应答率、复发/进展、安全性/不良事件、受试者流程与实际基线数据、结果相关的补充表/图及可解释的数据文件。
+  type: descriptive
+- source_paragraph: P34
+  verbatim: 纯方案或纯方法
+  type: descriptive
+- source_paragraph: P35
+  verbatim: 不下载。仅有protocol、纯统计分析计划(SAP)、空白病例表、方法说明且无实际结果时跳过。
+  type: descriptive
+- source_paragraph: P36
+  verbatim: 行政材料
+  type: descriptive
+- source_paragraph: P37
+  verbatim: 不下载。作者签名/贡献、利益冲突声明、伦理/同意书、版权或出版表格、审稿往来等纯行政附件跳过。
+  type: descriptive
+- source_paragraph: P38
+  verbatim: 结果与方案混合
+  type: descriptive
+- source_paragraph: P39
+  verbatim: 下载
+  type: descriptive
+- source_paragraph: P40
+  verbatim: 如果包含实际结果的附件无法下载（只在网页端展示，没有可供下载的文件）
+  type: descriptive
+- source_paragraph: P41
+  verbatim: 如果确认无法单独下载结果附件，但是网页可以看到，可尝试打印这个网页导出结果；如果实在无法进行，可以考虑截图，但是文件名需要标明。
+  type: descriptive
+- source_paragraph: P43
+  verbatim: 文件命名
+  type: descriptive
+- source_paragraph: P44
+  verbatim: 正文以 PMID命名【若缺失PMID，则用作者+年份命名】，附件以PMID+附件命名【若有多个附件，需要保存在一个文件夹中，并以 PMID+附件
+    命名文件夹；即：PMID + Supple 1； PMID + Supple 2…】
+  type: descriptive
+operational_interpretations:
+- 全组原始报告中的预设亚组不因subgroup一词自动排除；核查当前报告主要对象。
+- Phase II/proof-of-concept不自动等于pilot/feasibility；缺证据为unclear。
+- final analysis/生存成熟不自动等于更新；须核查前报关系。
+- 校样为版本待核查，不一律排除。
+- 撤稿与首报/更新检查范围单列，不以PDF无标志认定未撤稿。
+- 附件未取得不自动排除；资格与资料完整性分开。
+prohibited_new_limits:
+- Phase III required
+- OS/PFS required
+- year cutoff
+- minimum sample size
+operational_definitions_version: 2.0; source-bound evidence assistance; no new eligibility
+  limits

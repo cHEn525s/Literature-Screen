@@ -1,0 +1,1 @@
+"""Literature-Screen desktop application."""

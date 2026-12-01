@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>补充材料核查</title><link rel="stylesheet" href="/supplementary.css"><link rel="stylesheet" href="/console_theme.css"></head>
+<body><header><div class="wrap"><p class="eyebrow">文献筛选系统</p><h1>补充材料核查</h1><p>查看已有附件，缺少的文件直接通过“添加附件项”补交。</p></div></header>
+<main class="wrap">
+<div id="message" role="status" aria-live="polite"></div>
+<section class="card content-review"><h2>判读现有附件</h2>
+<div class="review-overview-heading"><h3>全项目附件</h3><span id="contentInventoryTotal" class="small">正在读取文件统计…</span><button id="prepareContent" type="button">刷新统计（本机）</button></div>
+<div id="contentPlan" class="review-totals" aria-label="全项目附件状态"></div>
+<div class="actions review-start-actions"><button id="reviewContent" type="button" class="primary" disabled>判读未处理附件</button><button id="reviewContentOne" type="button" disabled>判读当前篇（先选择文献）</button><button id="pauseContent" type="button" disabled>暂停判读</button><span class="small">每批上限 5元</span></div>
+<details id="contentRetryOptions" class="review-retry"><summary>重新判读待确认附件</summary><div class="actions"><button id="reviewContentUnclear" type="button" disabled>重判待确认附件</button><button id="reviewContentOneUnclear" type="button" disabled>重判当前篇待确认附件</button></div></details>
+<section id="contentTask" class="review-task" hidden aria-label="附件判读任务">
+<div class="review-task-heading"><h3 id="contentTaskTitle">上次任务</h3><span id="contentTaskState" class="badge"></span></div>
+<p id="contentTaskScope" class="review-scope"></p>
+<div id="contentJob" class="review-current" role="status" aria-live="polite"></div>
+<div class="review-progress-line"><label for="contentFileProgress" id="contentProgressText"></label><progress id="contentFileProgress" max="1" value="0"></progress><span id="contentCost" class="small"></span></div>
+<p id="contentResults"></p><p id="contentTaskError" class="error" hidden></p>
+<details id="contentFilesDetails" class="review-files"><summary id="contentFilesSummary">本次文件清单</summary><p id="contentScopeNumbers" class="small"></p><div class="review-table-wrap" tabindex="0" aria-label="本次文件清单，可横向滚动"><table><thead><tr><th>文献编号</th><th>附件文件</th><th>状态</th><th>结果说明</th><th>定位</th></tr></thead><tbody id="contentFiles"></tbody></table></div></details>
+<details class="review-call-details"><summary>调用详情</summary><p id="contentCallDetails" class="small"></p></details>
+</section></section>
+<section class="card"><h2>自动核查</h2><p>对已有正文的文献查询 Europe PMC 附件记录，接入本项目已经取得的 ScanSci、Zotero 和工作台文件。新登记附件进入待判读列表，可在本页单独启动内容判读。API 判读每批上限 5元。</p>
+<div class="actions"><button id="scanAll" class="primary">自动核查与判读</button><button id="scanSi">ScanSci补抓缺失附件</button><button id="scanOne">重新核查当前篇</button><button id="scanSiOne" title="仅重新抓取当前所选文献的附件和补充材料，不下载正文">ScanSci重新抓取当前篇</button><button id="pause">暂停后续文献</button><button id="completeManualSupplements" type="button">附件人工下载已完成</button><span id="job"></span></div><div id="counts" class="counts"></div></section>
+<section class="layout"><div class="card list-card"><h2>文献清单</h2><div class="filters"><input id="search" type="search" placeholder="编号、题名、DOI、PMID" aria-label="搜索文献"><select id="filter" aria-label="筛选附件状态"><option value="awaiting_attachment">附件待取得</option><option value="obtained_or_none">附件已取得或无附件</option><option value="unobtainable">附件无法取得</option><option value="body_missing">无法判断</option></select></div><div id="records" class="records"></div></div>
+<div class="card detail-card"><div id="detail"><p class="muted">选择左侧文献查看逐份附件和在线入口。</p></div></div></section>
+</main><script>const SUPPLEMENTARY_TOKEN='__TOKEN__';</script><script src="/supplementary.js"></script></body><script src="/console_nav.js"></script></html>

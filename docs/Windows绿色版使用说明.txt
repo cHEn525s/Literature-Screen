@@ -1,0 +1,18 @@
+Literature-Screen · Windows 绿色版
+
+运行环境
+Windows 10/11，64 位（x64），Microsoft Edge WebView2 Runtime。
+使用系统自带或已安装的 WebView2。若运行时缺失，先安装 Microsoft 官方 Evergreen WebView2 Runtime。
+Python、PDFium、Excel 回填组件和两套默认筛选规则均随包提供。
+
+解压与首次启动
+1. 在 Literature-Screen-Windows-x64.zip 上点右键，选“全部解压”。保留整个 Literature-Screen 文件夹和其中的 _internal。
+2. 双击 Literature-Screen.exe。首次引导中选择一个单独的数据目录，例如“文档”下新建的“文献筛查工作区”。
+3. AI 服务商密钥可留空，先完成环境诊断并开始人工审核。在“设置”中可随时配置 AI 和可选 ScanSci。
+
+从清单到提交
+在“文献库与入库”建项目，选规则，预览并确认导入 Literature-Desk 目录或 Excel 清单。按记录补传正文，完成裁决并核查、判读取得的附件。待核实文献请写明需要负责人确认的疑点。
+在“交付与导出”核对四项检查。若交接目录只有缺件题录，点击“绑定全量原始 Excel 工作簿”。可按原表 SHA-256，或按整组唯一来源记录号及书目身份核对。工作表改名时先在“选择回填位置”填写工作表名，再绑定。
+回填列默认定位“是否纳入”。如需另选工作表或列，先预览目标单元格和样例。原始工作簿保留原件，结果写入新副本。
+点击“导出交付 ZIP”，再用“打开 ZIP”核对。每个版本在该项目 deliveries/releases 下，包含 package.zip、回填 Excel 和 snapshot.json。请将 package.zip 交给接收方。实际发出后，在相应版本点击“登记已实际提交”并确认。
+后续改判会产生新版本。备份时复制整个工作区。升级时退出程序，解压新版到新的程序目录，继续选用原工作区。

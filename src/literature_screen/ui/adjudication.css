@@ -1,0 +1,62 @@
+#screenGrid { grid-template-columns:288px minmax(440px,1fr) minmax(490px,38%); }
+#screenGrid.queue-collapsed { grid-template-columns:0 minmax(440px,1fr) minmax(520px,42%); }
+@media (max-width:1480px) {
+  #screenGrid { grid-template-columns:264px minmax(380px,1fr) minmax(430px,38%); }
+  #screenGrid.queue-collapsed { grid-template-columns:0 minmax(380px,1fr) minmax(450px,41%); }
+}
+#reviewQueue { display:block; position:relative; padding:0 9px; overscroll-behavior:contain; overflow-anchor:none; }
+#queueCanvas { position:relative; width:100%; }
+#queueCanvas .q-item { position:absolute; left:0; right:0; height:80px; gap:4px; padding:9px 12px; }
+#queueEmpty { padding:18px 4px; }
+#pageTools,.decision-note,.review-head,.review-actions { display:flex; align-items:center; gap:6px; }
+#pageTools { flex-shrink:0; font-size:12px; }
+#pdfZoom { font:inherit; color:var(--text-secondary); border:0; background:transparent; }
+.paper-identity { display:flex; flex-direction:column; gap:5px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle); }
+.paper-identity-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:12.5px; color:var(--text-muted); }
+.paper-identity-meta .q-num { color:var(--brand); font-weight:600; }
+.paper-identity-title { margin:0; font-family:var(--font-editorial); font-size:15.5px; font-weight:700; line-height:1.48; color:var(--text-primary); overflow-wrap:anywhere; user-select:text; }
+.review-head { justify-content:space-between; margin-bottom:8px; }
+.review-actions { flex-wrap:wrap; gap:6px; }
+.review-copy,.rule-detail { font-size:14px; line-height:1.66; overflow-wrap:anywhere; }
+.rule-detail { margin-top:10px; padding:12px 13px; background:var(--bg-subtle); border-radius:var(--r-sm); }
+.rule-detail p { margin:5px 0; }
+.rule-detail-heading { display:flex; align-items:baseline; flex-wrap:wrap; column-gap:10px; row-gap:4px; }
+.rule-detail-clause { margin-top:7px; }
+.rule-detail-clause summary { color:var(--text-secondary); cursor:pointer; }
+.evidence-scroll > section > .quote-card { display:block; width:100%; text-align:left; font-size:14px; line-height:1.58; margin:8px 0; }
+.evidence-scroll > section > .quote-card strong { display:block; margin-top:6px; font-size:14px; line-height:1.56; color:var(--text-primary); }
+.quote-jump,.review-undo { color:var(--brand); font-size:12.5px; }
+.quote-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; font-size:14px; line-height:1.66; }
+.decision-note .input { min-width:0; flex:1; font-size:13px; padding:6px 9px; }
+.decision-note label { white-space:nowrap; font-size:12.5px; }
+#excludeHolder:empty { display:none; }
+.exclude-popover .reason-tag { padding:4px 8px; }
+#pdfStage { align-items:flex-start; overflow:auto; }
+.physical-page { display:block; align-self:flex-start; max-width:none; height:auto; flex:none; box-shadow:var(--shadow-md); }
+.reader-blank,.reader-attachments { margin:auto; padding:22px; text-align:center; color:var(--text-secondary); }
+.reader-attachments { width:100%; }
+.reader-quote { width:100%; font-size:12px; background:#fff2bf; padding:8px 12px; margin-bottom:8px; overflow-wrap:anywhere; }
+.review-undo { border:0; background:transparent; color:#bad7ff; font-weight:600; cursor:pointer; }
+#decisionHistory { font-size:12px; color:var(--text-secondary); }
+#reviewProgress { transition:width .15s; }
+@media (max-width:1350px) {
+  #screenGrid { grid-template-columns:minmax(180px,23%) minmax(260px,1fr) minmax(265px,33%); }
+  #screenGrid.queue-collapsed { grid-template-columns:0 minmax(260px,1fr) minmax(265px,33%); }
+  .reader-bar { padding:0 7px; gap:4px; }
+  .reader-bar .seg-tabs button,#pageTools .btn { padding:4px 6px; }
+  .evidence-scroll { padding:13px 14px; gap:15px; }
+  .decision-dock { padding:11px 12px; }
+  .decision-buttons { gap:5px; }
+  .dec-btn { padding:8px 3px; }
+}
+@media (max-width:1000px) {
+  #shell:has(#projectView:not([hidden]) #screenGrid) { --sidebar-w:172px; }
+  #screenGrid,#screenGrid.queue-collapsed { position:relative; grid-template-columns:0 minmax(0,1fr) minmax(230px,46%); }
+  #screenGrid .queue-pane { visibility:hidden; }
+  #screenGrid.queue-drawer .queue-pane { position:absolute; z-index:10; left:0; top:0; bottom:0; width:min(275px,58%); visibility:visible; box-shadow:var(--shadow-md); }
+  .reader-pane { grid-column:2; }
+  .evidence-pane { grid-column:3; }
+  #projectTopbar:has(#reviewCount) .progress-bar { display:none; }
+  #projectTopbar:has(#reviewCount) { padding-inline:10px; }
+  #pageTools { gap:2px; }
+}

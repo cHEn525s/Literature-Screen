@@ -1,0 +1,21 @@
+{
+  "model": "deepseek-flash",
+  "documented_version": "DeepSeek-V4.1-Flash-1017",
+  "currency": "CNY",
+  "input_per_million": 2,
+  "output_per_million": 8,
+  "cache_hit_input_per_million": 0.04,
+  "off_peak": {
+    "input_per_million": 1,
+    "output_per_million": 4,
+    "cache_hit_input_per_million": 0.02
+  },
+  "basis": "官方人民币高峰、输入缓存未命中及输出单价；预算保守估计，不扣除缓存或闲时优惠",
+  "verified_at": "2026-11-12",
+  "source": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+  "english_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "legacy_usd_estimate_factor": "20/3",
+  "legacy_conversion_note": "历史USD预估按官方Flash中美元token价目比例20/3折算人民币，仅用于预算估计，不是银行汇率；原账本金额与原币种保留。",
+  "default_batch_budget_cny": 5,
+  "note": "本地预估不代表实际扣费；费用以服务商账单为准。"
+}

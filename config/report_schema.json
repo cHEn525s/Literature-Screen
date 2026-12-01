@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Canonical preliminary screening report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id",
+    "basic_info",
+    "body",
+    "body_confirmation",
+    "version_sha256",
+    "report_instance",
+    "created_at",
+    "config_fingerprints",
+    "extractor",
+    "coverage",
+    "model_original",
+    "partial_reports",
+    "validation",
+    "policy_recommendation",
+    "technical_status",
+    "request_trace",
+    "review",
+    "medical_accuracy",
+    "report_schema_version"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,100}$"
+    },
+    "basic_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "doi",
+        "pmid"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "doi": {
+          "type": "string"
+        },
+        "pmid": {
+          "type": "string"
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "body_confirmation": {
+      "type": "object"
+    },
+    "version_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "report_instance": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "config_fingerprints": {
+      "type": "object"
+    },
+    "extractor": {
+      "type": "object"
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "coverage",
+        "coverage_mode",
+        "references_excluded",
+        "selection_sha256"
+      ]
+    },
+    "model_original": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "partial_reports": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "valid",
+        "errors"
+      ],
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "errors": {
+          "type": "array"
+        }
+      }
+    },
+    "policy_recommendation": {
+      "type": "object",
+      "required": [
+        "recommendation",
+        "queue",
+        "risks",
+        "exclusion_reasons",
+        "primary_reason",
+        "mandatory_tasks"
+      ],
+      "properties": {
+        "recommendation": {
+          "enum": [
+            "potential_include",
+            "potential_exclude",
+            "uncertain",
+            "unable_to_screen"
+          ]
+        },
+        "queue": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "T"
+          ]
+        },
+        "risks": {
+          "type": "array"
+        },
+        "exclusion_reasons": {
+          "type": "array"
+        },
+        "primary_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mandatory_tasks": {
+          "type": "array"
+        }
+      }
+    },
+    "technical_status": {
+      "type": "string"
+    },
+    "request_trace": {
+      "type": "object",
+      "required": [
+        "run_id",
+        "request_ids",
+        "price_snapshot"
+      ]
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "codex_source_review",
+        "human_reference",
+        "disagreements",
+        "final_status"
+      ]
+    },
+    "medical_accuracy": {
+      "const": "not_accepted"
+    },
+    "report_schema_version": {
+      "const": "2.0"
+    }
+  }
+}

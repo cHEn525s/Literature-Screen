@@ -1,0 +1,11 @@
+base_url: https://api.deepseek.com
+model: deepseek-flash
+thinking: enabled
+reasoning_effort: high
+max_tokens: 32768
+timeout_seconds: 300
+concurrency: 1
+max_input_bytes_per_chunk: 180000
+max_requests_per_record: 3
+max_attempts: 3
+max_schema_repairs: 1

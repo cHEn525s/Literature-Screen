@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资料完整性与对应核对</title>
+<style>
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#172b3e;background:#f2f5f8;font-size:15px}*{box-sizing:border-box}body{margin:0}header{background:#12334a;color:white;padding:26px 5vw}h1{font-size:26px;margin:0 0 8px}header p{margin:0;color:#c6d9e4}main{max-width:1320px;margin:auto;padding:24px}.topline{display:flex;align-items:center;justify-content:space-between;gap:20px}h2{font-size:20px;margin:0 0 18px}h3{font-size:16px;margin:10px 0}section,.panel{background:white;border:1px solid #dce3ea;border-radius:12px;padding:22px;margin-bottom:20px}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button{padding:12px 26px}.active{background:#126974!important;color:white!important;border-color:#126974!important}button{font:inherit;background:white;border:1px solid #b8c8d2;border-radius:7px;padding:9px 16px;cursor:pointer;color:#183d52}button.primary{background:#126974;color:white;border-color:#126974}button:disabled{opacity:.5;cursor:wait}input,textarea,select{font:inherit;border:1px solid #b8c8d2;border-radius:6px;padding:9px;max-width:100%;color:#172b3e}input[type=text],textarea{width:100%}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;flex-shrink:0}textarea{min-height:70px}label{display:block;margin:10px 0}.inline{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.inline label{display:flex;gap:8px;align-items:center}#numbers{max-width:460px}.muted{color:#597185;font-size:13px}.notice{background:#edf6f6;border-left:4px solid #16808c;padding:12px 16px;line-height:1.7;border-radius:4px}.warning{background:#fff6e3;border-color:#db9626}.badge{display:inline-block;background:#e8f2f4;color:#155866;padding:4px 10px;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}.record{padding:15px;border:1px solid #dce3ea;border-radius:8px;margin:10px 0;cursor:pointer}.record.selected{border:2px solid #16808c;background:#f4fafa}.record p{margin:8px 0;line-height:1.55}.title{font-size:14px;word-break:break-word}.file{background:#f5f8fa;padding:14px;border-radius:7px;margin:12px 0}.path{font-size:12px;overflow-wrap:anywhere;color:#506b80;margin:8px 0}.file .checks{display:flex;gap:16px;flex-wrap:wrap}.file .checks label{font-size:13px}.file input.evidence{font-size:13px}.hidden{display:none!important}#message{position:sticky;top:0;z-index:2;padding:12px 18px;border-radius:8px;background:#e6f3ed;color:#185540;margin:0 0 18px;white-space:pre-wrap}#message.error{background:#fdece8;color:#9b3322}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:12px 9px;border-bottom:1px solid #dce3ea;text-align:left;vertical-align:top}th{background:#f0f5f8}.result{padding:16px;border:1px solid #dce3ea;border-radius:8px;margin:12px 0}.result p{line-height:1.65;overflow-wrap:anywhere}.result li{line-height:1.8}details{margin:10px 0}summary{cursor:pointer;color:#126974}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:13px;line-height:1.65;background:#f4f7f9;padding:12px;border-radius:5px}.progress{margin:16px 0;color:#155866;font-weight:600}.small{font-size:13px}footer{padding:15px;text-align:center;color:#698192;font-size:12px}@media(max-width:900px){.grid{grid-template-columns:1fr}.topline{display:block}main{padding:14px}section,.panel{padding:16px}}
+</style>
+<link rel="stylesheet" href="/workbench_prepare.css">
+<link rel="stylesheet" href="/console_theme.css">
+<header><div class="topline"><div><h1>资料完整性与对应核对</h1><p>核对原表、正文与附件的对应关系和完整性</p></div><span class="badge">本机运行 · v0.7.0</span></div></header>
+<main>
+<span id="activeProjectName" class="console-project-name" hidden></span>
+<div id="message" class="hidden" role="status"></div>
+<section id="batchSelection"><h2>选择本批文献</h2><div class="inline"><input id="numbers" aria-label="原表编号" type="text" placeholder="原表编号，例如 1,172,354 或 1-5"><button id="preview" class="primary">预览文献</button></div><p class="muted">输入原表“编号”。下方展示来源记录号、题名和 PMID，Excel 行号仅作定位参考。</p></section>
+<!-- workbench-view -->
+<div id="prepareSaveQueue" class="prep-background-saves hidden" role="status" aria-live="polite"></div>
+<div id="prepareView" class="grid"><div class="panel"><h2>文献与文件状态</h2><div id="records"><p class="muted">输入编号后预览，再选择文献登记资料。</p></div></div><div class="panel"><div class="prep-panel-heading"><h2>正文与人工补件登记</h2><button id="continueSelection" class="hidden" type="button" aria-controls="batchSelection">继续选择文献</button></div><div id="editor"><p class="muted">选择左侧文献。取得文件、核对身份和确认完整性分别记录。</p></div></div></div>
+<!-- workbench-view -->
+<div id="screenView"><section><h2>冻结本批资料</h2><div class="notice">冻结后再预览运行计划。项目复核范围为已核对正文与已收录的结果附件。缺件、资料不足和技术异常均保留待核。</div><div class="inline"><button id="freeze">冻结当前文件集合</button><label><input type="checkbox" id="force">强制重做正文判断</label><button id="planButton" class="primary">预览运行计划</button></div><div id="collection" class="muted"></div><div id="plan"></div></section>
+<section><h2>启动与费用</h2><p class="small">默认复用同资料、同规则的有效结果；正文或附件变化后重新复核。历史详细响应可先离线整理，需独立核对其去向。</p><div id="billingReview" class="notice warning hidden" role="status"></div><div class="inline"><label>本批费用上限 （元） <input id="budget" type="number" min="0.01" step="0.01" value="5.00" style="width:110px"></label><span class="muted">按你确认的本批上限执行 · 最多1请求/篇 · 串行运行 · 不自动整篇重试</span></div><div id="budgetRequirement" class="small" role="status" aria-live="polite"></div><button id="useRequiredBudget" type="button" hidden>填入本计划所需上限</button><div class="inline"><button id="run" class="primary">按计划开始API复核</button><button id="replay">离线整理现有响应（不调用 API）</button></div><div id="progress" class="progress" role="status"></div></section>
+<section><h2>当前结果</h2><p class="muted">初筛保留不等于正式纳入；排除候选须人工复核。系统判断与人工审核分别保存，原“是否纳入”不回填。</p><div id="ruleCatalog"><p class="muted">正在载入全部规则编号及原标准…</p></div><div id="results"><p class="muted">选择文献后可查看已保存的当前结果。</p></div></section></div>
+<!-- workbench-view -->
+</main>
+<script>
+const token='__TOKEN__', $=id=>document.getElementById(id);let rows=[],active=null,files=[],cid=null,plan=null,polling=null;let preparationRevision=0,previewedNumbers='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const states={not_checked:'未核查',missing:'有附件未取得',partial:'部分取得',obtained_unclassified:'已取得待内容判断',results_obtained:'已取得符合要求的结果附件',only_non_result:'已核查，仅有不符合保留要求的附件',checked_none:'已人工核查未见附件'};
+const actions={send_body:'发送正文判断',reuse:'复用轻量结果',retain_material_review:'保留：资料待核',retain_context_review:'保留：文字范围待核',retain_billing_review:'隔离待核：不重发'};
+function say(t,error=false){const message=$('message');message.textContent=t;message.className=error?'error':'';const billing=$('billingReview');if(error&&/费用|核账|隔离/.test(t)&&billing&&!billing.classList.contains('hidden')){const button=document.createElement('button');button.type='button';button.className='jump-billing-review';button.textContent='查看待核请求';button.onclick=()=>billing.scrollIntoView({block:'start',behavior:'auto'});message.append(' ',button)}}
+const pageParams=new URLSearchParams(location.search);
+const activeProjectId=pageParams.get('project')||'legacy';
+const apiReviewPage=location.pathname==='/api-review';
+function projectApiUrl(path){return activeProjectId==='legacy'?path:'/api/projects/'+encodeURIComponent(activeProjectId)+path.slice(4)}
+async function api(path,data){const r=await fetch(projectApiUrl(path),data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Workbench-Token':token},body:JSON.stringify(data)});const x=await r.json();if(!r.ok)throw Error(x.error||'操作失败');return x}
+function invalidate(){
+ cid=null;plan=null;
+ if(apiReviewPage){$('collection').textContent='';$('plan').innerHTML='';updateBudgetRequirement()}
+}
+function preparationAttachmentLabel(materials){
+ return materials.supplementary_summary?.status_label||states[materials.attachment_status]||'未核查';
+}
+function drawRecords(){ $('records').innerHTML=rows.map(r=>`<div class="record ${r.source_id===active?'selected':''}" data-sid="${esc(r.source_id)}"><b>编号 ${esc(r.number)}</b> <span class="badge">PMID ${esc(r.pmid||'缺失')}</span><p class="title">${esc(r.title)}</p><div class="muted">${esc(r.source_id)} · Excel 第 ${r.workbook_row} 行</div><p class="small">正文 ${r.materials.files.filter(f=>f.role==='body'&&(f.identity_verified||f.machine_admission?.status==='passed')).length?'已核对身份':'待核'} · 附件 ${esc(preparationAttachmentLabel(r.materials))} · 文件 ${r.materials.files.length+(r.materials.imported_attachments||[]).length} 件${r.materials.imported_attachments?.length?` · 已导入附件 ${r.materials.imported_attachments.length} 件，完整性待核`:``}</p></div>`).join('');document.querySelectorAll('.record').forEach(e=>e.onclick=()=>edit(e.dataset.sid));}
+function renderBillingReview(billing){
+ const panel=$('billingReview'),items=billing?.items||[],resolved=billing?.resolved_items||[];
+ panel.classList.toggle('hidden',!items.length&&!resolved.length);
+ panel.classList.toggle('warning',!!items.length);
+ if(!items.length&&!resolved.length){panel.innerHTML='';return}
+ const money=n=>(n/1e6).toFixed(6);
+ panel.innerHTML=`${items.length?`<b>待核费用（${items.length}笔）</b><p>可登记账单中已核实的实际费用；尚未核实时保留待核。以下操作不会自动调用API。</p>${billing.hold_micro_cny?`<p><b>当前待核预算占用 ¥${money(billing.hold_micro_cny)}</b>，计入每批费用上限，不是已确认扣费。</p>`:''}`:''}${(items.some(r=>r.original_currency==='USD')||resolved.some(r=>r.actual_currency==='USD'||r.reserved_currency==='USD'))?'<p class="small">历史美元预估按官方Flash中美元价目比例折算人民币；原币种和原金额保留，这不是银行汇率或已确认扣费。</p>':''}${items.map(r=>`<div class="billing-unknown" data-request="${esc(r.id)}"><p><b>编号 ${esc(r.number)}</b> · ${esc(r.created.replace('T',' ').slice(0,19))} · 预留估计 ¥${money(r.reserved)}</p><p>${esc(r.failure_summary||'费用仍待核实')}</p>${r.retry_succeeded?'<p>后续重试已成功，旧请求费用仍待核实。</p>':r.retry_authorized?'<p>已允许一次新尝试；旧预留继续保留，须重新预览并启动本批。</p>':r.held?'<p>已隔离待核，预留金额继续保留，本篇禁止自动重发。</p><button type="button" class="retry-unknown">保留待核，允许本篇重试一次</button>':`<label><input type="checkbox" class="confirm-quarantine">保留原预留金额并隔离待核</label><button type="button" class="quarantine-unknown" disabled>保留预留并隔离此请求</button>`}<details class="billing-reconcile"><summary>登记实际费用</summary><p class="small">请填写服务商账单中该次请求的实际费用。填0表示已确认未扣费。</p><label>实际费用 （元） <input class="actual-cost" type="number" min="0" step="0.000001" inputmode="decimal" placeholder="例如 0.012345"></label><label><input type="checkbox" class="confirm-cost">我已核对账单，确认此金额准确</label><button type="button" class="reconcile-unknown" disabled>确认费用并解除预留</button></details></div>`).join('')}${resolved.length?`<details class="billing-reconcile"><summary>已核账记录（${resolved.length}笔）</summary>${resolved.map(r=>`<p>编号 ${esc(r.number)} · ${r.actual_currency==='USD'?'历史费用折算估计':'实际费用'} ¥${money(r.actual_micro_cny)} · 预留估计 ¥${money(r.reserved)} · ${esc(r.confirmed_at.replace('T',' ').slice(0,19))}</p>`).join('')}<p class="small">仅登记费用，不改变原文献判读结论。</p></details>`:''}`;
+ const refreshBilling=async(text)=>{plan=null;$('plan').innerHTML='';await refreshProgress();say(text)};
+ panel.querySelectorAll('.billing-unknown').forEach(card=>{
+  const confirm=card.querySelector('.confirm-quarantine'),button=card.querySelector('.quarantine-unknown');
+  if(button){
+   confirm.onchange=()=>button.disabled=!confirm.checked;
+   button.onclick=()=>guard(async()=>{
+    if(!confirm.checked)throw Error('请先勾选确认保留原预留金额并隔离请求');
+    button.disabled=true;try{await api('/api/billing/quarantine',{request_id:card.dataset.request,confirmed:true});await refreshBilling('已保留原预留金额并隔离该请求，费用仍待核。请重新预览计划后继续。')}finally{button.disabled=false}
+   });
+  }
+  const retry=card.querySelector('.retry-unknown');
+  if(retry)retry.onclick=()=>guard(async()=>{retry.disabled=true;try{await api('/api/billing/authorize-retry',{request_id:card.dataset.request,confirmed:true});await refreshBilling('已允许本篇重试一次，旧费用预留仍保留。请重新预览计划后手动开始；尚未发送API请求。')}finally{retry.disabled=false}});
+  const cost=card.querySelector('.actual-cost'),checked=card.querySelector('.confirm-cost'),save=card.querySelector('.reconcile-unknown');
+  if(cost&&checked&&save){
+   const valid=()=>/^(?:\d+(?:\.\d{1,6})?|\.\d{1,6})$/.test(cost.value.trim());
+   const update=()=>save.disabled=!checked.checked||!valid();cost.oninput=checked.onchange=update;update();
+   save.onclick=()=>guard(async()=>{if(!checked.checked||!valid())throw Error('请填写已核实的费用并勾选确认');save.disabled=true;try{await api('/api/billing/reconcile',{request_id:card.dataset.request,actual_cny:cost.value.trim(),confirmed:true});await refreshBilling('实际费用已登记，旧预留已解除，历史记录保留。请重新预览计划后继续。')}finally{update()}});
+  }
+ });
+}
+async function refreshProgress(){if(!apiReviewPage)return;const x=await api('/api/summary');$('replay').classList.toggle('hidden',x.legacy_responses===0);renderBillingReview(x.billing);return x}
+function setBatchSelectionOpen(open){
+ $('batchSelection').classList.toggle('hidden',!open);
+ $('continueSelection').classList.toggle('hidden',open);
+}
+if(!apiReviewPage)$('continueSelection').onclick=()=>{
+ setBatchSelectionOpen(true);
+ $('numbers').focus();
+};
+$('preview').onclick=()=>guard(async()=>{
+ const button=$('preview');
+ if(button.disabled)return;
+ button.disabled=true;
+ const numbers=$('numbers').value;
+ try{
+  const {records}=await api('/api/preview?numbers='+encodeURIComponent(numbers)+(apiReviewPage?'':'&attachment_status=1'));
+  if(!records.length)throw Error('没有找到所选文献');
+  rows=records;
+  previewedNumbers=numbers;
+  const url=new URL(location.href);
+  url.searchParams.set('numbers',numbers);
+  history.replaceState(null,'',url);
+  document.dispatchEvent(new Event('workbench-batch-change'));
+  invalidate();
+  $('message').className='hidden';
+  if(apiReviewPage){
+   drawResults(rows.map(r=>r.current_result).filter(Boolean));
+   say(`已选择 ${rows.length} 篇待复核文献。`);
+  }else{
+   edit(rows[0].source_id);
+   setBatchSelectionOpen(false);
+   $('continueSelection').focus({preventScroll:true});
+  }
+ }finally{button.disabled=false}
+});
+function syncFiles(){
+ document.querySelectorAll('.file').forEach((el,i)=>{
+  const file=files[i],record=rows.find(r=>r.source_id===active);
+  file.role=el.querySelector('.role').value;
+  file.identity_verified=el.querySelector('.identity').checked;
+  file.complete_verified=el.querySelector('.complete').checked;
+  file.identity_evidence=el.querySelector('.evidence').value;
+  const confirm=el.querySelector('.manual-title-confirm');
+  if(confirm){
+   if(confirm.checked)file.manual_identity_review={...file.manual_identity_review,confirmed:true,source_id:active,file_sha256:file.sha256,note:file.identity_evidence};
+   else delete file.manual_identity_review;
+  }
+  const doiConfirm=el.querySelector('.manual-doi-confirm');
+  if(doiConfirm){
+   if(doiConfirm.checked)file.manual_doi_review={...file.manual_doi_review,confirmed:true,source_id:active,file_sha256:file.sha256,expected_title:record.title,expected_doi:record.doi||''};
+   else delete file.manual_doi_review;
+  }
+  const reviews={...file.manual_issue_reviews};
+  el.querySelectorAll('.manual-issue-confirm').forEach(input=>{
+   const issue=input.dataset.issue,previous=reviews[issue]||{};
+   if(input.checked)reviews[issue]={...previous,confirmed:true,source_id:active,file_sha256:file.sha256,
+    expected_title:previous.expected_title??record.title,expected_doi:previous.expected_doi??(record.doi||''),expected_pmid:previous.expected_pmid??(record.pmid||'')};
+   else delete reviews[issue];
+  });
+  if(Object.keys(reviews).length)file.manual_issue_reviews=reviews;else delete file.manual_issue_reviews;
+ });
+}
+function manualIdentityAccepted(f){
+ const review=f.manual_identity_review||{};
+ return review.confirmed===true&&review.status==='accepted_for_title_only'&&review.source_id===f.identity_source_id&&review.file_sha256===f.sha256;
+}
+function manualDoiAccepted(f){
+ const review=f.manual_doi_review||{};
+ return review.confirmed===true&&review.status==='accepted_for_doi_only'&&review.source_id===f.identity_source_id&&review.file_sha256===f.sha256&&(review.confirmation_mode==='visual_confirmation'||!!review.printed_doi);
+}
+function manualIssueAccepted(f,issue){
+ const review=f.manual_issue_reviews?.[issue];
+ return !!review&&review.confirmed===true&&review.status==='accepted_for_this_issue'&&review.issue===issue&&review.method==='pdf_issue_visual_review'&&review.source_id===f.identity_source_id&&review.file_sha256===f.sha256;
+}
+function extraReviewDefinitions(){
+ return {
+  pagination_requires_review:{label:'页码 / 完整性人工复核',text:'我已核对首页、末页和中间页面，确认正文连续完整，页码差异不代表缺页'},
+  own_pmid_conflict:{label:'PMID 人工复核',text:'我已对照首页题名、作者、年份及 PMID 等书目信息，确认属于当前文献'},
+  not_main_article:{label:'正文类型人工复核',text:'我已阅读文件，确认这是当前文献的完整正文，不是纯附件、方案、摘要或错误页'},
+  identity_text_unreadable:{label:'可读性人工复核',text:'我已用预览或本机阅读器逐页核对，确认当前文献身份正确、正文可读且完整'}
+ };
+}
+function applicableIdentityIssues(f){
+ return (f.machine_identity_issues||[]).filter(issue=>
+  !(issue==='not_main_article'&&['attachment','candidate'].includes(f.role)));
+}
+function unresolvedIdentityIssues(f){
+ return applicableIdentityIssues(f).filter(issue=>
+  !(issue==='title_not_corroborated'&&manualIdentityAccepted(f))&&
+  !(issue==='own_doi_conflict'&&manualDoiAccepted(f))&&!manualIssueAccepted(f,issue));
+}
+function fileCheckNotice(f){
+ if(f.role==='body'&&f.machine_admission?.status==='passed'&&f.machine_admission?.method==='reused_source_bound_confirmation')return '<div class="notice">已复用原项目绑定文献身份和文件哈希的核验记录，来源凭证单独保存。下方人工勾选项按本次实际核对填写；自动文字可用范围仍单独检查。</div>';
+ const issues=applicableIdentityIssues(f);if(!issues.length){
+  if(['attachment','candidate'].includes(f.role)&&(f.machine_identity_issues||[]).includes('not_main_article'))return `<div class="notice" role="status">${f.role==='attachment'?'已按附件登记，非正文类型与当前文件角色一致。':'已按候选文件登记，不作为正文校验。'}</div>`;
+  return f.role==='body'&&f.machine_admission?.status==='passed'?'<div class="notice">机器已通过正文身份、章节及印刷页码检查，可进入初筛。下方人工勾选项按实际核对情况填写。</div>':'';
+ }
+ const names={identity_text_unreadable:'系统暂时无法自动读取或核验此 PDF 的文字。',not_main_article:'系统识别此文件可能是附件、方案或其他非正文类型。',title_not_corroborated:'系统未能从文件文字中匹配到当前文献题名。',own_doi_conflict:'系统识别的正文 DOI 与原表不一致。',own_pmid_conflict:'系统识别的正文 PMID 与原表不一致。',pagination_requires_review:'系统识别的页码范围与文件页数不一致。'};
+ const report=f.identity_check,expected=report?.expected||rows.find(r=>r.source_id===active)||{};
+ const canReview=f.role==='body',unresolved=unresolvedIdentityIssues(f),accepted=unresolved.length<issues.length;
+ const titleAccepted=manualIdentityAccepted(f),doiAccepted=manualDoiAccepted(f);
+ const textLimited=issues.includes('identity_text_unreadable');
+ const general=extraReviewDefinitions();
+ return `<div class="prep-auto-notice ${!unresolved.length?'identity-resolved':''}" role="status"><b>${!unresolved.length?'已完成人工核验':'自动核验提示'}</b><p>${issues.map(x=>`${esc(names[x]||'文件自动核验存在待核事项。')}${unresolved.includes(x)?'':' <b>（已人工复核）</b>'}`).join('<br>')}</p><p>${unresolved.length?'请逐项对照原文核验，明确勾选后保存资料登记；未解决的项目继续保留待核。':textLimited?'已记录人工可读性与身份核验。若系统仍无法提取文字，可转人工全文审核或补交可检索PDF。':'人工核验已保存，原自动提示保留供追溯。'}</p><button type="button" class="identity-recheck">重新核验全部项目</button><details class="identity-diagnostics"><summary>查看原表信息与系统读取结果</summary><p><b>原表题名：</b>${esc(expected.title||'未提供')}</p><p>DOI：${esc(expected.doi||'未提供')} · PMID：${esc(expected.pmid||'未提供')} · 年份：${esc(expected.year||'未提供')}</p>${report?`<p>系统读取到的首页题名区域 · PDF 实际 ${esc(report.page_count??'未知')} 页</p><pre>${esc(report.frontmatter||'未能提取到文字；可以对照预览人工阅读，或补交带文字层的PDF。')}</pre><p>读取到的正文 DOI：${esc(report.found_dois?.join('、')||'未检出')} · PMID：${esc(report.found_pmids?.join('、')||'未检出')}</p>${report.pagination?.candidate_ranges?.length?`<p>系统识别的印刷页码范围：${report.pagination.candidate_ranges.map(r=>`${esc(r.start)}–${esc(r.end)}（预计 ${esc(r.expected_count)} 页，实际 ${esc(r.actual_count)} 页）`).join('；')}</p>`:''}${report.technical_error?`<p>文字读取状态：${esc(report.technical_error)}；人工阅读结论与自动文字提取分别记录。</p>`:''}`:'<p>点击“重新核验全部项目”查看最新结果。</p>'}</details>${canReview&&issues.includes('title_not_corroborated')?`<div class="identity-manual"><b>题名人工复核</b><label><input type="checkbox" class="manual-title-confirm" ${f.manual_identity_review?.confirmed?'checked':''}><span>我已对照 PDF 首页，确认题名属于当前文献，作者、年份等书目信息相符</span></label><p class="manual-identity-status">${titleAccepted?'已保存题名人工复核。':'勾选后点击“保存资料登记”，核对依据选填。'}</p></div>`:''}${canReview&&issues.includes('own_doi_conflict')?`<div class="identity-manual"><b>DOI 人工复核</b><p>对照首页 DOI、题名、作者及年份确认属于当前文献。原表 DOI 保持原值，无需重新填写。</p><label><input type="checkbox" class="manual-doi-confirm" ${f.manual_doi_review?.confirmed?'checked':''}><span>我已对照 PDF 首页核对 DOI，确认这是当前文献，继续后续判断</span></label><p class="manual-doi-status">${doiAccepted?'已保存 DOI 人工复核。':'勾选后点击“保存资料登记”；其他疑点需分别复核。'}</p></div>`:''}${canReview?Object.entries(general).filter(([issue])=>issues.includes(issue)).map(([issue,q])=>`<div class="identity-manual"><b>${q.label}</b><label><input type="checkbox" class="manual-issue-confirm" data-issue="${issue}" ${f.manual_issue_reviews?.[issue]?.confirmed?'checked':''}><span>${q.text}</span></label><p class="manual-issue-status">${manualIssueAccepted(f,issue)?'本项人工核验已保存。':'确认后勾选并保存；上方身份和完整性需按实际情况确认。'}</p>${issue==='identity_text_unreadable'?`<p>人工确认不会生成系统未能读取的文字。可保存后转人工全文审核，或在“添加正文或附件”补交可检索/OCR版正文。</p><button type="button" class="manual-fulltext" ${f.manual_issue_reviews?.[issue]?.confirmed?'':'disabled'}>保存并转人工全文审核</button>`:''}</div>`).join(''):'<p>如本文件为当前文献正文，请先将文件类型设为“正文”，再逐项核验。</p>'}</div>`;
+}
+function drawImported(items){return items.length?`<details class="prep-imported"><summary>已导入 B 下载附件（${items.length} 件）<span>点击查看</span></summary><div class="prep-details-body"><p class="muted">已保留下载及内容核查依据，无需重复添加。附件是否齐全仍待核对。</p>${items.map(f=>`<div class="imported-file"><b>${esc(f.path.split(/[\\/]/).pop())}</b> <span class="badge">${esc(f.label)}</span><details class="file-location"><summary>查看完整路径</summary><div class="path">${esc(f.path)}</div></details><p class="small">既有核查：${esc(f.reason)}<br>依据：${esc(f.evidence)}</p></div>`).join('')}</div></details>`:''}
+async function recheckFileIdentity(file,button){
+ syncFiles();const sid=active;button.disabled=true;
+ try{
+  const report=await api('/api/identity/check',{source_id:sid,path:file.path});
+  if(active!==sid||!files.includes(file))return;
+  syncFiles();
+  file.identity_check=report;file.identity_source_id=sid;file.machine_identity_issues=report.issues;file.sha256=report.file_sha256;
+  if(!report.manual_review_allowed||file.manual_identity_review?.file_sha256!==report.file_sha256)delete file.manual_identity_review;
+  if(!report.manual_doi_review_allowed||file.manual_doi_review?.file_sha256!==report.file_sha256)delete file.manual_doi_review;
+  if(file.manual_issue_reviews){for(const issue of Object.keys(file.manual_issue_reviews)){if(!report.issues.includes(issue)||file.manual_issue_reviews[issue].file_sha256!==report.file_sha256)delete file.manual_issue_reviews[issue]}}
+  drawFiles();markPreparationDirty();
+  say(unresolvedIdentityIssues(file).length?'已重新核验。请查看读取结果，按提示复核后保存资料登记。':file.role==='body'?'当前正文核验项目已处理，请保存资料登记。':'已重新核验，当前文件类型没有待解决的冲突。请保存资料登记。');
+ }catch(e){say(e.message,true)}finally{button.disabled=false}
+}
+async function openManualAssessment(file){
+ const sid=active;
+ const saved=await savePreparation({advance:false});
+ if(!saved||active!==sid)return;
+ await api('/api/manual-assessment',{source_id:sid});
+ if(active!==sid){say('本篇已转人工全文审核，当前页面保留。');return}
+ const numbers=previewedNumbers||rows.find(r=>r.source_id===sid).number;
+ location.assign('/api-review?'+new URLSearchParams({project:activeProjectId,numbers,focus:sid}));
+}
+function wireFileIdentityControls(){
+ document.querySelectorAll('.file').forEach((el,i)=>{
+  const file=files[i],button=el.querySelector('.identity-recheck'),confirm=el.querySelector('.manual-title-confirm'),doiConfirm=el.querySelector('.manual-doi-confirm'),manualButton=el.querySelector('.manual-fulltext');
+  if(button)button.onclick=()=>recheckFileIdentity(file,button);
+  if(confirm)confirm.onchange=()=>{syncFiles();markPreparationDirty();el.querySelector('.manual-identity-status').textContent=confirm.checked?'人工复核已勾选，点击“保存资料登记”后生效。':'已取消人工题名复核，保存后恢复自动核验状态。'};
+  if(doiConfirm)doiConfirm.onchange=()=>{syncFiles();markPreparationDirty();el.querySelector('.manual-doi-status').textContent=doiConfirm.checked?'DOI复核已勾选，点击“保存资料登记”后生效。':'已取消DOI人工复核，保存后恢复自动核验状态。'};
+  el.querySelectorAll('.manual-issue-confirm').forEach(input=>input.onchange=()=>{
+   syncFiles();markPreparationDirty();
+   input.closest('.identity-manual').querySelector('.manual-issue-status').textContent=input.checked?'本项已勾选，点击“保存资料登记”后生效。':'已取消本项人工核验，保存后恢复自动核验状态。';
+   if(manualButton)manualButton.disabled=!file.manual_issue_reviews?.identity_text_unreadable?.confirmed;
+  });
+  if(manualButton)manualButton.onclick=()=>guard(()=>openManualAssessment(file));
+ });
+}
+function drawFiles(){
+  $('fileList').innerHTML=files.map((f,i)=>`<div class="file">
+    <div class="prep-file-head"><div class="prep-file-kind">${esc(f.path.split(/[\\/]/).pop().split('.').pop().toUpperCase().slice(0,8))}</div><div class="prep-file-name"><strong>${esc(f.original_name||f.path.split(/[\\/]/).pop())}</strong><span class="obtained-tag">已取得文件${f.role!=='body'?' · '+esc(({results:'保留',mixed:'保留',non_result:'不收录',unclear:'待人工确认',pending:'待判读',archive:'已展开附件包'})[f.supplementary_classification]||'待判读'):''}</span></div><button type="button" class="remove" data-n="${i}">移出本次登记</button></div>
+    <div class="prep-file-body"><div class="prep-role-row"><div class="prep-role-control"><span class="prep-control-label">文件类型</span><input type="hidden" class="role" value="${esc(f.role)}"><div class="prep-role-options" role="group" aria-label="文件${i+1}类型">${[['body','正文'],['attachment','附件'],['candidate','候选文件']].map(([value,label])=>`<button type="button" class="role-choice ${f.role===value?'selected':''}" data-role="${value}" aria-pressed="${f.role===value}">${label}</button>`).join('')}</div></div><details class="file-location"><summary>查看完整路径</summary><div class="path">${esc(f.path)}</div></details></div>
+    <div class="checks"><label><input class="identity" type="checkbox" aria-label="身份已核对" ${f.identity_verified?'checked':''}><span><b>身份已核对</b><small>确认属于当前文献</small></span></label><label><input class="complete" type="checkbox" aria-label="完整性已核对" ${f.complete_verified?'checked':''}><span><b>完整性已核对</b><small>文件完整且可读</small></span></label></div>
+    <div class="file-identity-notice">${fileCheckNotice(f)}</div><label class="prep-field"><span class="prep-label">实际核对依据 <span class="prep-optional">选填</span></span><input class="evidence" type="text" aria-label="文件${i+1}身份核对依据（选填）" placeholder="题名、PMID / DOI、页数或版本" value="${esc(f.identity_evidence||'')}"></label></div></div>`).join('');
+  document.querySelectorAll('.file').forEach((el,i)=>el.querySelectorAll('.role-choice').forEach(button=>button.onclick=()=>{
+    el.querySelector('.role').value=button.dataset.role;
+    files[i].role=button.dataset.role;markPreparationDirty();
+    el.querySelectorAll('.role-choice').forEach(choice=>{const selected=choice===button;choice.classList.toggle('selected',selected);choice.setAttribute('aria-pressed',String(selected))});
+    const notice=el.querySelector('.file-identity-notice');
+    if(notice){notice.innerHTML=fileCheckNotice(files[i]);wireFileIdentityControls();}
+    updatePreviewFileChoices();
+  }));
+  document.querySelectorAll('.remove').forEach(b=>b.onclick=()=>removePreparationFile(Number(b.dataset.n)));
+  updatePreviewFileChoices();wireFileIdentityControls();
+}
+function preparationSavedLabel(record,notice=''){
+ const job=preparationJobs.get(record.source_id);
+ if(job&&['queued','saving'].includes(job.status))return '后台保存中…';
+ if(preparationDrafts.has(record.source_id))return job?.status==='failed'?'保存失败，修改已保留':'未保存（修改已保留）';
+ return notice|| (record.materials.updated_at?(preparationIssueCount(record.materials)?preparationSaveNotice(record.number,record.materials):'已保存'):'');
+}
+var preparationJobs=new Map(),preparationDrafts=readPreparationDrafts(),preparationSaveQueue=Promise.resolve(),preparationDirty=false,preparationLastSaved='',preparationUploads=new Map(),preparationRefreshes=new Set();
+function preparationStorageKey(){return 'workbench-preparation-drafts-v1:'+(typeof activeProjectId==='undefined'?'legacy':activeProjectId)}
+function readPreparationDrafts(){
+ try{return new Map(JSON.parse(globalThis.localStorage?.getItem(preparationStorageKey())||'[]'))}catch(_){return new Map()}
+}
+function persistPreparationDrafts(){
+ try{globalThis.localStorage?.setItem(preparationStorageKey(),JSON.stringify([...preparationDrafts]))}catch(_){/* In-memory drafts and the unload warning still protect the open page. */}
+}
+function rememberPreparationDraft(){
+ if(!active||!rows.some(r=>r.source_id===active))return;
+ syncFiles();
+ const record=rows.find(r=>r.source_id===active),prior=preparationDrafts.get(active);
+ const kept=new Set(files.map(preparationFileKey)),removed=new Map();
+ for(const file of [...(prior?.removed_files||[]),...(record.materials.files||[])]){
+  if(file.sha256&&!kept.has(preparationFileKey(file)))removed.set(preparationFileKey(file),{path:file.path,sha256:file.sha256});
+ }
+ const draft={files:structuredClone(files),paths:$('paths')?.value||'',removed_files:[...removed.values()]};
+ preparationDrafts.set(active,draft);persistPreparationDrafts();return draft;
+}
+function removePreparationFile(index){
+ syncFiles();const file=files[index];if(!file)return;
+ const draft=preparationDrafts.get(active)||{files:[],paths:''};
+ if(file.sha256)draft.removed_files=[...(draft.removed_files||[]),{path:file.path,sha256:file.sha256}];
+ preparationDrafts.set(active,draft);files.splice(index,1);
+ if(typeof filePreview!=='undefined'&&filePreview?.path===file.path)closeFilePreview();
+ drawFiles();markPreparationDirty();
+}
+function renderPreparationQueue(){
+ const panel=$('prepareSaveQueue');if(!panel)return;
+ const pending=[...preparationJobs.values()].filter(j=>['queued','saving'].includes(j.status));
+ const attention=[...preparationDrafts.keys()].filter(sid=>!pending.some(j=>j.sid===sid));
+ panel.classList.toggle('hidden',!pending.length&&!attention.length&&!preparationLastSaved);
+ panel.innerHTML=`${pending.length?`<span>后台保存 ${pending.length} 篇${pending.length===1&&pending[0].last?' · 本批最后一篇':''}</span>`:preparationLastSaved?`<span>${esc(preparationLastSaved)}</span>`:''}${attention.map(sid=>{const record=rows.find(r=>r.source_id===sid),job=preparationJobs.get(sid);return `<button type="button" data-save-source="${esc(sid)}" title="${esc(job?.error||'修改已保留，点击返回继续保存')}">编号 ${esc(record?.number||job?.number||sid)} · ${job?.status==='failed'?'保存失败，返回重试':'未保存，返回处理'}</button>`}).join('')}`;
+ panel.querySelectorAll('[data-save-source]').forEach(button=>button.onclick=()=>{
+  const sid=button.dataset.saveSource;
+  if(rows.some(r=>r.source_id===sid))edit(sid);
+  else say('请重新选择该篇文献，已保留的修改会自动恢复。',true);
+ });
+}
+function updatePreparationSaveControls(){
+ if(!active)return;
+ const job=preparationJobs.get(active),pending=job&&['queued','saving'].includes(job.status);
+ for(const id of ['save','quickReview'])if($(id))$(id).disabled=!!pending||preparationUploads.has(active);
+ const record=rows.find(r=>r.source_id===active);
+ if(record)setPreparationSaveState(preparationUploads.has(active)?'补件上传中…':preparationSavedLabel(record),pending||preparationUploads.has(active)?'pending':preparationDrafts.has(active)?'dirty':preparationIssueCount(record.materials)?'pending':'saved');
+}
+function preparationIssueCount(materials){
+ return (materials.files||[]).reduce((count,file)=>count+new Set(unresolvedIdentityIssues(file)).size,0);
+}
+function preparationSaveNotice(number,materials){
+ const count=preparationIssueCount(materials);
+ return `编号 ${number} 已保存${count?'，'+count+'个问题待修复':''}`;
+}
+function setPreparationSaveState(text,kind=''){
+ const state=$('prepareSaveState');if(!state)return;
+ state.textContent=text;state.className='prep-saved-state '+kind;
+}
+function markPreparationDirty(){
+ preparationRevision++;
+ preparationDirty=true;rememberPreparationDraft();
+ setPreparationSaveState(preparationUploads.has(active)?'补件上传中…':'未保存',preparationUploads.has(active)?'pending':'dirty');
+}
+async function savePreparation({advance=true}={}){
+ const sid=active,record=rows.find(r=>r.source_id===sid);if(!record)return;
+ if(preparationUploads.has(sid))throw Error('本篇补件正在上传，请完成后再保存');
+ const previous=preparationJobs.get(sid);
+ if(previous&&['queued','saving'].includes(previous.status))return previous.promise;
+ const draft=rememberPreparationDraft(),nextSid=rows[rows.findIndex(r=>r.source_id===sid)+1]?.source_id;
+ const payload={source_id:sid,files:structuredClone(draft.files)};
+ if(draft.removed_files?.length)payload.removed_files=structuredClone(draft.removed_files);
+ const job={sid,number:record.number,draft,status:'queued',last:!nextSid};
+ preparationJobs.set(sid,job);preparationDirty=false;invalidate();
+ if($('message'))$('message').className='hidden';
+ job.promise=preparationSaveQueue.then(async()=>{
+  job.status='saving';updatePreparationSaveControls();renderPreparationQueue();
+  let saved;
+  try{saved=await api('/api/register',payload)}catch(error){
+   job.status='failed';job.error=error.message;
+   updatePreparationSaveControls();renderPreparationQueue();
+   return;
+  }
+  job.status='saved';
+  const local=rows.find(r=>r.source_id===sid);
+  if(local)local.materials={...local.materials,...saved};
+  const unchanged=preparationDrafts.get(sid)===draft;
+  if(unchanged){preparationDrafts.delete(sid);persistPreparationDrafts()}
+  preparationLastSaved=preparationSaveNotice(job.number,saved)+(job.last?' · 本批最后一篇':'');
+  if(active===sid&&unchanged){files=structuredClone(saved.files);preparationDirty=false;drawFiles()}
+  drawRecords();updatePreparationSaveControls();renderPreparationQueue();
+  if(active===sid)refreshPreparationMaterials();
+  return saved;
+ });
+ // Serial writes preserve submission order; each job owns an immutable article snapshot.
+ preparationSaveQueue=job.promise.catch(error=>{if(job.status!=='saved')job.status='failed';job.error=error.message;renderPreparationQueue();say(`编号 ${job.number} 页面更新失败：${error.message}`,true)});
+ updatePreparationSaveControls();renderPreparationQueue();
+ if(nextSid&&advance){
+  edit(nextSid);
+  const heading=$('editor').querySelector('.prep-paper h3');
+  heading?.scrollIntoView({block:'start',behavior:'auto'});heading?.focus({preventScroll:true});
+ }
+ return job.promise;
+}
+function confirmPreparationAndSave(){
+ if($('quickReview')?.disabled)return;
+ if(!files.length)throw Error('本篇尚无已登记文件，请先添加文件');
+ document.querySelectorAll('#fileList .identity, #fileList .complete').forEach(input=>{input.checked=true});
+ markPreparationDirty();return savePreparation();
+}
+function preparationKeydown(event){
+ if(event.defaultPrevented||event.repeat||event.isComposing||!active||apiReviewPage||event.key!=='Enter'||event.shiftKey||event.metaKey)return;
+ if(event.altKey&&!event.ctrlKey){event.preventDefault();guard(confirmPreparationAndSave)}
+ else if(event.ctrlKey&&!event.altKey){event.preventDefault();guard(savePreparation)}
+}
+function preparationUploadRole(name,registered){return /\.pdf$/i.test(name)&&!registered.some(f=>f.role==='body')?'candidate':'attachment'}
+function preparationFileKey(file){return String(file.path).replace(/\\/g,'/').toLowerCase()}
+function mergePreparationFiles(baseline,drafts,fresh){
+ const editable=['role','identity_verified','complete_verified','identity_evidence','manual_identity_review','manual_doi_review','manual_issue_reviews'];
+ const old=new Map(baseline.map(f=>[preparationFileKey(f),f])),local=new Map(drafts.map(f=>[preparationFileKey(f),f]));
+ const changed=(file,previous)=>editable.some(key=>JSON.stringify(file[key])!==JSON.stringify(previous?.[key]));
+ const merged=[];
+ for(const file of fresh){
+  const key=preparationFileKey(file),previous=old.get(key),draft=local.get(key);
+  if(previous&&!draft)continue; // A local removal has not yet been saved.
+  const value=structuredClone(file);
+  if(draft&&(!draft.sha256||draft.sha256===file.sha256)){
+   for(const field of editable)if(!previous||JSON.stringify(draft[field])!==JSON.stringify(previous[field])){
+    if(field in draft)value[field]=structuredClone(draft[field]);else delete value[field];
+   }
+  }
+  merged.push(value);local.delete(key);
+ }
+ for(const [key,file] of local)if(!old.has(key)||changed(file,old.get(key)))merged.push(structuredClone(file));
+ return merged;
+}
+async function refreshPreparationMaterials(){
+ const sid=active,record=rows.find(r=>r.source_id===sid),job=preparationJobs.get(sid);
+ if(!record||preparationRefreshes.has(sid)||preparationUploads.has(sid)||job&&['queued','saving'].includes(job.status))return;
+ preparationRefreshes.add(sid);
+ try{
+  const fresh=await api('/api/materials?source_id='+encodeURIComponent(sid));
+  const latest=preparationJobs.get(sid);
+  if(active!==sid||rows.find(r=>r.source_id===sid)!==record||preparationUploads.has(sid)||latest&&['queued','saving'].includes(latest.status))return;
+  syncFiles();
+  const merged=mergePreparationFiles(record.materials.files,files,fresh.files);
+  const changed=JSON.stringify(merged)!==JSON.stringify(files);
+  const attachmentChanged=JSON.stringify(record.materials.supplementary_summary)!==JSON.stringify(fresh.supplementary_summary);
+  record.materials={...record.materials,...fresh};
+  if(changed){
+   files=merged;preparationRevision++;
+   if(preparationDrafts.has(sid))rememberPreparationDraftAfterSync();
+   drawFiles();updatePreparationSaveControls();
+  }
+  if(changed||attachmentChanged)drawRecords();
+  if(typeof updatePrepSupplementaryStatus==='function')updatePrepSupplementaryStatus(fresh.supplementary_summary);
+ }catch(_){/* Retry on focus or the next visible-page refresh; never discard a draft. */}
+ finally{preparationRefreshes.delete(sid)}
+}
+function rememberPreparationDraftAfterSync(){
+ const prior=preparationDrafts.get(active);
+ preparationDrafts.set(active,{files:structuredClone(files),paths:$('paths')?.value||'',removed_files:prior?.removed_files||[]});persistPreparationDrafts();
+}
+async function uploadPreparationFiles(sid,input){
+ const selected=Array.from(input.files||[]);if(!selected.length||preparationUploads.has(sid))return;
+ if(active===sid)rememberPreparationDraft();
+ preparationUploads.set(sid,true);input.disabled=true;updatePreparationSaveControls();
+ try{
+  for(const file of selected){
+   if(!file.size||file.size>500*1024*1024)throw Error('单个文件最多500MB，文件不能为空');
+   const query=new URLSearchParams({source_id:sid,name:file.name});
+   const response=await fetch(projectApiUrl('/api/upload')+'?'+query,{method:'POST',
+    headers:{'Content-Type':'application/octet-stream','X-Workbench-Token':token},body:file});
+   const received=await response.json();if(!response.ok)throw Error(received.error||'文件上传失败');
+   // Bind every response to the article selected when uploading began, even after navigation.
+   if(active===sid)syncFiles();
+   const draft=preparationDrafts.get(sid)||{files:[],paths:''};
+   const target=active===sid?files:draft.files;
+   if(!target.some(f=>f.path===received.path))target.push({...received,role:preparationUploadRole(file.name,target),identity_verified:false,complete_verified:false});
+   if(active===sid){drawFiles();markPreparationDirty()}
+   else{preparationDrafts.set(sid,{...draft,files:target});persistPreparationDrafts();renderPreparationQueue()}
+  }
+  input.value='';
+  if(active===sid)say(`已添加 ${selected.length} 份补件，请核对后保存资料登记。`);
+ }finally{preparationUploads.delete(sid);input.disabled=false;updatePreparationSaveControls()}
+}
+function edit(sid,previewFile=true,saveNotice=''){if(active&&preparationDirty)rememberPreparationDraft();preparationDirty=false;preparationRevision++;if(sid!==active)closeFilePreview();active=sid;const r=rows.find(r=>r.source_id===sid);const draft=preparationDrafts.get(sid);files=structuredClone(draft?.files||r.materials.files);drawRecords();$('editor').innerHTML=`<div class="prep-quick-review"><button type="button" class="primary" id="quickReview" aria-keyshortcuts="Alt+Enter">确认本篇并下一篇 <kbd>Alt+Enter</kbd></button></div><div class="prep-paper"><p class="prep-eyebrow">当前文献</p><h3 tabindex="-1">编号 ${esc(r.number)} · PMID ${esc(r.pmid)}</h3><p class="title">${esc(r.title)}</p></div><div id="fileList"></div>${drawImported(r.materials.imported_attachments||[])}<details class="prep-addition"><summary>添加正文或附件</summary><div class="prep-details-body"><label class="prep-field prep-upload"><span class="prep-label">选择本地文件 <span class="prep-optional">选填</span></span><input type="file" id="upload" aria-label="选择本地文件（复制到系统，不改原件）" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip,.png,.jpg,.jpeg,.tif,.tiff" multiple></label><label class="prep-field"><span class="prep-label">或填写已有文件完整路径 <span class="prep-optional">每行一个</span></span><textarea id="paths" rows="2" placeholder="C:\\资料\\正文.pdf"></textarea></label><button id="addPath">添加为待核候选</button></div></details><div class="prep-savebar"><div class="prep-save-actions"><button class="primary" id="save" aria-keyshortcuts="Control+Enter">保存资料登记 <kbd>Ctrl+Enter</kbd></button><small id="prepareSaveState" class="prep-saved-state ${preparationSavedLabel(r,saveNotice).includes('问题待修复')?'pending':'saved'}" aria-live="polite">${esc(preparationSavedLabel(r,saveNotice))}</small></div><p>保存后请重新冻结本批资料。</p></div>`;if(draft)$('paths').value=draft.paths||'';drawFiles();if(previewFile)autoPreviewRecord(r);$('addPath').onclick=()=>{syncFiles();for(const p of $('paths').value.split('\n').map(s=>s.trim()).filter(Boolean)){if(!files.some(f=>f.path===p))files.push({path:p,role:preparationUploadRole(p,files),identity_verified:false,complete_verified:false})} $('paths').value='';drawFiles();markPreparationDirty()};$('upload').onchange=()=>guard(()=>uploadPreparationFiles(sid,$('upload')));$('editor').oninput=markPreparationDirty;$('editor').onchange=markPreparationDirty;$('save').onclick=()=>{if(active===sid)return guard(savePreparation)};$('quickReview').onclick=()=>{if(active===sid)return guard(confirmPreparationAndSave)};updatePreparationSaveControls();renderPreparationQueue();refreshPreparationMaterials();}
+if(!apiReviewPage){
+ document.addEventListener('keydown',preparationKeydown);
+ window.addEventListener('focus',()=>refreshPreparationMaterials());
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPreparationMaterials()});
+ setInterval(()=>{if(document.visibilityState==='visible')refreshPreparationMaterials()},3000);
+ window.addEventListener('beforeunload',event=>{if(preparationDrafts.size){event.preventDefault();event.returnValue=''}});
+}
+function planItemDetails(row){
+ const notes=[];
+ if(row.blocking_reason)notes.push(`<p class="small coverage-warning">${esc(row.blocking_reason)}</p>`);
+ if(row.context_compaction)notes.push(`<p class="small">已去除重叠段落，全部已提取文字保留。输入保守上界 ${esc(row.input_upper)}，输出预留 ${esc(row.output_upper)}，单次上限 ${esc(row.context_limit)}。</p>`);
+ if(row.coverage_warning)notes.push(`<p class="small coverage-warning">${esc(row.coverage_warning)}</p>`);
+ return notes.join('');
+}
+function requiredBudgetCny(value){
+ return Math.max(0.01,Math.ceil(((value?.worst_case_micro_cny||0)+(value?.billing_hold_micro_cny||0))/10000)/100);
+}
+function updateBudgetRequirement(){
+ const status=$('budgetRequirement'),button=$('useRequiredBudget');
+ if(!status||!button)return;
+ button.hidden=!plan;
+ if(!plan){status.textContent='请先预览运行计划，再确认本批费用上限。';return}
+ const minimum=requiredBudgetCny(plan),budget=Number($('budget').value);
+ const enough=Number.isFinite(budget)&&budget>=minimum;
+ status.textContent=`本计划新请求预留 ¥${(plan.worst_case_micro_cny/1e6).toFixed(6)}，待核占用 ¥${((plan.billing_hold_micro_cny||0)/1e6).toFixed(6)}；本批上限至少 ¥${minimum.toFixed(2)}。${enough?'当前填写金额足够。':'当前填写金额不足，请调整上限或减少文献。'}`;
+ button.textContent=`填入本计划所需上限 ¥${minimum.toFixed(2)}`;
+}
+if(apiReviewPage){
+ $('budget').oninput=updateBudgetRequirement;
+ $('useRequiredBudget').onclick=()=>{if(!plan)return;$('budget').value=requiredBudgetCny(plan).toFixed(2);updateBudgetRequirement()};
+ $('force').onchange=()=>{plan=null;$('plan').innerHTML='';updateBudgetRequirement()};
+ $('freeze').onclick=()=>guard(async()=>{if(!rows.length)throw Error('请先预览文献');const c=await api('/api/freeze',{numbers:previewedNumbers});cid=c.collection_id;plan=null;$('plan').innerHTML='';updateBudgetRequirement();$('collection').textContent=`已冻结 ${c.records.length} 条 · 集合 ${cid.slice(0,16)} · ${c.created_at}`;say('资料集合已冻结，可以预览运行计划或离线整理。')});
+ $('planButton').onclick=()=>guard(async()=>{if(!cid)throw Error('请先冻结当前资料');plan=await api('/api/plan',{collection_id:cid,force:$('force').checked});$('plan').innerHTML=`<p><b>最多 ${plan.max_requests} 次请求 · 新请求预留 ¥${(plan.worst_case_micro_cny/1e6).toFixed(6)}${plan.billing_hold_micro_cny?` · 待核占用 ¥${(plan.billing_hold_micro_cny/1e6).toFixed(6)} · 合计需预留 ¥${((plan.worst_case_micro_cny+plan.billing_hold_micro_cny)/1e6).toFixed(6)}`:''}</b></p><p class="muted">${esc(plan.scope)}</p><table><thead><tr><th>编号 / PMID</th><th>题名</th><th>本次操作</th><th>预留（元）</th></tr></thead><tbody>${plan.items.map(r=>`<tr><td>${esc(r.number)} / ${esc(r.pmid)}</td><td>${esc(r.title)}</td><td>${esc(actions[r.action])}${planItemDetails(r)}</td><td>${(r.cost_micro_cny/1e6).toFixed(6)}</td></tr>`).join('')}</tbody></table>`;updateBudgetRequirement();if(!plan.max_requests){const blocked=plan.items.some(r=>r.action.startsWith('retain_'));say(blocked?'本计划没有新API请求，阻塞项未发送、费用为0。请查看逐条原因。':'本计划复用现有结果，没有新API请求。',blocked)}else say('计划已就绪。请核对发送范围和费用上限；点击开始即确认本批调用。')});
+ $('run').onclick=()=>guard(async()=>{if(!plan)throw Error('请先预览运行计划');updateBudgetRequirement();if(!Number.isFinite(Number($('budget').value))||Number($('budget').value)<requiredBudgetCny(plan))throw Error(`本计划费用上限至少需 ¥${requiredBudgetCny(plan).toFixed(2)}，请调整金额或减少文献。`);await api('/api/start',{plan_id:plan.plan_id,budget_cny:$('budget').value,authorize:true});$('run').disabled=true;$('progress').textContent='本批已排队…';plan=null;updateBudgetRequirement();if(polling)clearInterval(polling);polling=setInterval(updateJob,1200);await updateJob()});
+}
+let jobRefreshPending=false,jobReconnectNotice=false;
+async function updateJob(){if(jobRefreshPending)return;jobRefreshPending=true;try{const j=await api('/api/status');if(jobReconnectNotice){say('页面连接已恢复，正在显示批处理进度。');jobReconnectNotice=false}$('progress').textContent=j.status==='running'?`正在处理编号 ${j.current_number||'…'} · 已完成 ${j.completed||0}/${j.total||0} · 实际请求 ${j.api_calls||0}`:j.status==='queued'?'本批已排队…':`本批${j.status==='complete'?'完成':'已停止'} · 实际请求 ${j.api_calls||0}${j.usage?' · 保守已知费用 ¥'+(j.usage.confirmed_micro_cny/1e6).toFixed(6)+' · 未知/预留 ¥'+(j.usage.reserved_or_unknown_micro_cny/1e6).toFixed(6):''}`;if(j.not_sent_items?.length)$('progress').textContent+=` · 本批未发送 ${j.not_sent_items.length} 篇（既有结果保留 ${j.not_sent_items.filter(r=>r.current_preserved).length} 篇）`;if(j.results?.length)drawResults(j.results);if(!['running','queued'].includes(j.status)){clearInterval(polling);polling=null;$('run').disabled=false;refreshProgress().catch(()=>{});if(j.error)say(j.error,true)}}catch(e){jobReconnectNotice=true;say('页面连接暂时中断，正在重连；批处理独立运行，请勿重复启动。',true)}finally{jobRefreshPending=false}}
+$('replay').onclick=()=>guard(async()=>{if(!cid)throw Error('请先冻结资料集合');$('replay').disabled=true;try{const x=await api('/api/replay',{collection_id:cid});drawResults(x.results);say(`离线整理完成：${x.results.length} 条，新增 API 调用 0 次。历史去向仍须复核。`)}finally{$('replay').disabled=false}});
+function drawResults(results){$('results').innerHTML=results.length?results.map(r=>`<div class="result"><b>编号 ${esc(r.number)} · PMID ${esc(r.pmid)}</b> <span class="badge">${r.decision==='exclusion_candidate'?'排除候选 · 需人工复核':'保留待核'}</span><p class="title">${esc(r.title)}</p>${r.stale_materials||r.stale_rules?'<div class="notice warning">资料或规则已变化，该结果需重新评估。</div>':''}<p>${esc(r.reason)}</p><div class="muted">技术：${esc(r.technical_status)} · 来源：${esc(r.origin)} · 附件：${esc(states[r.attachment_status]||'未核查')} / ${r.attachments_read?'本次已读取附件内容':'本次未读取附件内容'}</div><ul>${(r.pending||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ul><details><summary>查看可靠原文与位置（${(r.evidence||[]).length}）</summary>${(r.evidence||[]).map(e=>`<p class="small">${esc(e.rule_id||(e.rule_ids||[]).join(','))} · PDF ${esc((e.locations||[]).map(l=>`第${l.pdf_page}页 字符${l.start}–${l.end}`).join('；'))}</p><pre>${esc(e.quote_original)}</pre><p class="small">${esc(e.explanation||'原文定位已核对；医学含义仍需人工复核。')}</p>`).join('')}</details><details><summary>查看本条当前完整记录</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details></div>`).join(''):'<p class="muted">所选文献尚无本地工作台结果。</p>'}
+async function guard(fn){try{await fn()}catch(e){say(e.message,true)}}
+if(apiReviewPage)refreshProgress().then(x=>{if(x.busy){$('run').disabled=true;polling=setInterval(updateJob,1200);updateJob()}}).catch(e=>say(e.message,true));
+if(activeProjectId!=='legacy')api('/api/project-info').then(p=>{$('activeProjectName').textContent=p.name}).catch(e=>say(e.message,true));
+const initialNumbers=pageParams.get('numbers');
+if(initialNumbers){
+ $('numbers').value=initialNumbers;
+ window.addEventListener('load',async()=>{
+  await $('preview').onclick();
+  if(apiReviewPage){
+   const sid=pageParams.get('focus');
+   const target=sid?document.getElementById('heading-'+sid):pageParams.get('review')==='1'?document.querySelector('.manual-review'):null;
+   target?.scrollIntoView({block:'start'});
+   target?.focus({preventScroll:true});
+  }
+ },{once:true});
+}
+</script><script src="/workbench_files.js"></script><script src="/workbench_review.js"></script><script>
+</script><script src="/console_nav.js"></script></html>

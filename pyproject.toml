@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deepseek-screening"
+version = "0.7.0"
+requires-python = ">=3.11"
+dependencies = ["openai==2.29.0", "jsonschema==4.26.0", "PyYAML==6.0.3", "python-dotenv==1.2.2", "pypdf==6.10.0", "pypdfium2==5.14.0", "openpyxl==3.1.5"]
+
+[project.scripts]
+deepseek-screening = "deepseek_screening.cli:main"
+literature-screen = "literature_screen.desktop_shell:main"
+
+[project.optional-dependencies]
+desktop-build = ["PyInstaller==6.16.0; sys_platform == 'win32'"]
+desktop = ["pywebview==6.2.1; sys_platform == 'win32'", "httpx==0.28.1"]
+
+[tool.setuptools.package-data]
+literature_screen = ["providers.json", "resources/*.yaml", "resources/config/*.yaml", "ui/*.css", "ui/*.html", "ui/*.js"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

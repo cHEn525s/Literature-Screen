@@ -1,0 +1,11 @@
+version: '1.1'
+queue_priority: [T, C, A, B, D]
+high_risk_rules: [X01, X03, X04, X05, X09, X11]
+always_review: [report_relationship, supportive_care_boundary, version, attachment_evidence, conflict, coverage_gap]
+pilot_review_fraction: 1.0
+other_exclusion_sample_fraction: 0.2
+seed: 20261024
+formal_eligibility: not_assessed
+external_review_rules: [X04, X05, X08]
+external_hold_rules: [X04, X05]
+external_uncertainty_policy: hold_for_review

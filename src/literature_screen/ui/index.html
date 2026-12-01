@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Literature-Screen · 文献筛查台</title>
+  <link rel="icon" type="image/png" href="./app-icon.png">
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./layout.css">
+  <link rel="stylesheet" href="./components.css">
+  <link rel="stylesheet" href="./screen.css">
+  <link rel="stylesheet" href="./pages.css">
+  <link rel="stylesheet" href="./desktop.css">
+  <link rel="stylesheet" href="./adjudication.css">
+</head>
+<body>
+  <div class="app-shell" id="shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand-row">
+        <div class="brand-mark"><img src="./app-icon.png" alt="LS"></div>
+        <div class="brand-text"><strong>Literature-Screen</strong><span id="appVersionBadge">文献筛查台 · v1.1.0</span></div>
+      </div>
+      <div class="project-switcher">
+        <div class="field-head"><label for="projectSelect">当前批次项目</label><button id="manageProjects" class="key-clear" disabled>管理项目</button></div>
+        <select id="projectSelect" disabled><option>暂无项目</option></select>
+        <div class="project-meta-mini"><span id="projectRule">规则：—</span><span id="projectCount">— 篇</span></div>
+      </div>
+      <nav class="nav-section" id="mainNav">
+        <button class="nav-item" data-view="intake" disabled>
+          <span class="nav-left"><span class="nav-step">1</span>文献库与入库</span><span class="nav-count">—</span>
+        </button>
+        <button class="nav-item" data-view="screen" disabled>
+          <span class="nav-left"><span class="nav-step">2</span>筛查与裁决台</span><span class="nav-count">—</span>
+        </button>
+        <button class="nav-item" data-view="supplements" disabled>
+          <span class="nav-left"><span class="nav-step">3</span>补充材料中心</span><span class="nav-count">—</span>
+        </button>
+        <button class="nav-item" data-view="delivery" disabled>
+          <span class="nav-left"><span class="nav-step">4</span>交付与导出</span><span class="nav-count">ZIP</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="bg-task-pill"><span class="pulse-dot" id="bgTaskDot"></span><span id="bgTaskText">Downloads 监听待启用</span></div>
+        <button class="nav-item" id="themeToggleBtn" type="button" aria-pressed="false"><span class="nav-left" id="themeToggleText">🌙 夜间模式</span></button>
+        <button class="nav-item" data-view="rules" disabled><span class="nav-left">📐 项目规则</span></button>
+        <button class="nav-item active" data-view="settings" aria-current="page"><span class="nav-left">⚙️ 设置与环境诊断</span></button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left"><span class="topbar-title">设置与环境诊断</span></div>
+        <div class="topbar-right"><button class="btn btn-sm" id="previewOnboardingBtn">预览首次启动向导</button></div>
+      </header>
+      <main class="view-host" id="viewHost">
+        <div class="page-scroll"><div class="page-container">
+          <div class="card">
+            <div class="card-head"><h3>环境状态</h3><span class="status-dot neutral" id="coreState">正在检测</span></div>
+            <div class="card-body diagnostics">
+              <div class="diag-row">
+                <div><strong>AI 接口连接</strong><div class="hint" id="apiDetail"></div></div>
+                <div class="row-actions"><span class="status-dot neutral" id="apiState">尚未测试</span><button class="btn btn-sm" id="testApiBtn">测试连通</button></div>
+              </div>
+              <div class="diag-row">
+                <div><strong>ScanSci 插件（可选）</strong><div class="hint" id="scansciDetail">用于机构渠道自动补缺，未配置时不影响其余功能</div></div>
+                <div class="row-actions"><span class="status-dot neutral" id="scansciState">未配置</span><button class="btn btn-sm" id="toggleScansciBtn">配置路径</button></div>
+              </div>
+              <div class="diag-row">
+                <div><strong>Downloads 文件夹自动监听</strong><div class="hint" id="watchDirHint">捕获新下载，确认后归入当前项目。</div></div>
+                <div class="row-actions"><button class="btn btn-sm" id="watchDirBtn">选择目录</button><label class="check-label"><input type="checkbox" id="dlWatchToggle"><span id="dlWatchLabel"></span></label></div>
+              </div>
+              <div class="diag-row">
+                <div><strong>软件版本与更新</strong><div class="hint" id="updateDetail">当前版本 v1.1.0 · 可配置 HTTPS 发布地址检查更新</div></div>
+                <div class="row-actions"><span class="status-dot neutral" id="updateState">未检查</span><button class="btn btn-sm" id="configUpdateBtn">发布地址</button><button class="btn btn-sm" id="checkUpdateBtn">检查更新</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="import-hero">
+            <div class="card">
+              <div class="card-head"><h3>模型与 API 配置</h3><span class="hint" id="protocol"></span></div>
+              <div class="card-body model-fields">
+                <label class="field">API 服务商<select class="input" id="providerSel"></select></label>
+                <label class="field">API Base URL<input class="input" id="baseUrlInp" placeholder="https://api.deepseek.com" spellcheck="false"></label>
+                <label class="field"><span class="field-head">API Key（仅存本机）<button class="key-clear" type="button" id="clearKey" hidden>清除已保存的 Key</button></span>
+                  <input class="input" id="apiKeyInp" type="password" autocomplete="off" spellcheck="false">
+                </label>
+                <div class="field">
+                  <div class="field-head"><label for="modelCombo">具体模型（可从接口拉取或直接输入模型 ID）</label><span class="tiny-hint" id="modelCount">支持 GET /models 动态拉取</span></div>
+                  <div class="input-row"><input class="input" id="modelCombo" list="modelDatalist" placeholder="选择或输入模型 ID" spellcheck="false"><datalist id="modelDatalist"></datalist><button class="btn btn-sm" id="fetchModelsBtn">↻ 拉取模型</button></div>
+                </div>
+                <div class="field effort-field"><span>思考 / 推理参数（按服务商与模型自适应）</span><div class="seg-tabs" id="effortTabs" role="group" aria-label="思考或推理档位"></div></div>
+                <div class="rates">
+                  <label>默认单次上限 (元)<input class="input" type="number" min="0" step="any" id="defaultCapInp"></label>
+                  <label>输入参考价 (元/M)<input class="input" type="number" min="0" step="any" id="inRateInp"></label>
+                  <label>输出参考价 (元/M)<input class="input" type="number" min="0" step="any" id="outRateInp"></label>
+                </div>
+                <div class="field">
+                  <label for="concurrencyInp">AI 请求并发数</label>
+                  <input class="input" type="number" min="1" max="8" step="1" id="concurrencyInp">
+                  <span class="hint">正文初筛和附件判读共用此上限。新批次按当前设置启动。</span>
+                </div>
+              </div>
+            </div>
+            <div class="right-cards">
+              <div class="card">
+                <div class="card-head"><h3>工作区目录</h3></div>
+                <div class="card-body">
+                  <div class="input-row"><input class="input" id="workspaceInp" aria-label="当前工作区" readonly placeholder="请选择工作区"><button class="btn btn-sm" id="browseWsBtn">更改…</button></div>
+                  <div class="hint">所有批次清单、正文 PDF、审阅记录与交付 ZIP 均保存在此目录下。</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h3>近期消费记录</h3><span class="hint" id="ledgerTotal"></span></div>
+                <table class="data-table">
+                  <thead><tr><th>批次 / 任务</th><th>规模</th><th>花费</th></tr></thead><tbody id="ledgerRows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </main>
+      <header class="topbar" id="projectTopbar" hidden></header>
+      <main class="view-host" id="projectView" hidden></main>
+    </div>
+  </div>
+  <div class="backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal" id="modalBox"></div></div>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

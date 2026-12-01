@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目与文献资料入库</title><link rel="stylesheet" href="/intake.css"><link rel="stylesheet" href="/console_theme.css"></head>
+<body><header><div class="wrap"><p class="eyebrow">文献筛选系统</p><h1>项目与文献资料入库</h1><p>导入清单，接收正文，进入人工审阅。</p></div></header>
+<main class="wrap"><div id="notice" role="status" aria-live="polite"></div>
+<section class="project-bar"><label>当前项目<select id="projects" aria-label="当前项目"></select></label><button id="renameProject">重命名</button><button id="deleteProject" class="danger-outline" hidden>删除当前项目</button></section>
+<dialog id="renameDialog" aria-labelledby="renameTitle"><h2 id="renameTitle">重命名项目</h2><form id="renameForm"><label for="renameName">项目名称<input id="renameName" maxlength="100" required autocomplete="off"></label><p id="renameError" class="rename-error" role="alert"></p><div class="actions"><button id="renameCancel" type="button">取消</button><button id="renameSave" type="submit" class="primary">保存名称</button></div></form></dialog>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle"><h2 id="deleteTitle">删除项目</h2><p>即将永久删除项目「<strong id="deleteTarget"></strong>」的清单、审核记录和项目内资料。此操作无法恢复。</p><label>请输入“删除”以确认<input id="deleteConfirmation" type="text" autocomplete="off" spellcheck="false" placeholder="删除"></label><p id="deleteError" class="delete-error" role="alert"></p><div class="actions"><button id="deleteCancel" type="button">取消</button><button id="deleteExecute" type="button" class="danger" disabled>永久删除项目</button></div></dialog>
+<section id="projectRules" class="card" aria-labelledby="projectRulesTitle">
+<h2 id="projectRulesTitle">当前项目筛选规则</h2>
+<p id="currentRules" role="status" aria-live="polite">正在读取规则…</p>
+<button id="retryRules" type="button" hidden>重新读取规则</button>
+<p id="rulesNotice" class="small"></p>
+<div id="ruleEditor" hidden><div class="form-row"><label>选择已确认的规则<select id="ruleTemplate" aria-label="当前项目要使用的筛选规则"></select></label><button id="previewRules" type="button">预览变更影响</button></div>
+<div id="rulesImpact" hidden><p id="rulesImpactSummary"></p><div id="ruleChanges"></div><p class="small">清单、正文与附件文件、对应和完整性核对及费用记录保留。绑定旧规则的筛选判断、人工纳排确认和附件AI判读需重新核对。调用API前须重新冻结资料；切换不会自动调用API。</p><label class="channel"><input id="confirmRules" type="checkbox">我已核对规则和影响，将其用于当前项目</label><div class="actions"><button id="applyRules" class="primary" type="button" disabled>保存当前项目规则</button><button id="cancelRules" type="button">取消变更</button></div></div></div>
+<p id="rulesMessage" role="status" aria-live="polite"></p>
+</section>
+<details id="createPanel" class="card"><summary>新建独立项目</summary><div class="form-row"><label>项目名称<input id="projectName" maxlength="100" placeholder="例如：肺癌文献第二批"></label><label>筛选规则模板<select id="template" aria-label="筛选规则模板"><option value="">请选择适合本项目的规则</option></select></label><button id="create" class="primary">创建项目</button></div></details>
+<div id="legacyInfo" class="card"><h2 id="legacyProjectName">肺癌文献第一批</h2><p>通过上方入口继续查看已有资料和审核。新清单请创建独立项目后导入。</p></div>
+<div id="managed" hidden>
+<section class="card"><div class="section-title"><span class="step">1</span><h2>导入文献清单</h2></div>
+<div class="import-grid"><label>选择清单文件<input id="listFile" type="file" accept=".xlsx,.txt"></label></div>
+<div class="actions"><button id="previewList">预览清单</button><span id="importSummary" class="muted"></span></div>
+<div id="importPreview" hidden><div id="columnMapping" class="mapping"></div><p class="small muted">下方显示原始清单的全部列。拖动横向滑杆可对照右侧内容。</p><input id="previewScrollTop" class="preview-scroll-top" type="range" min="0" value="0" step="1" aria-label="左右查看原始清单"><div id="previewRows" class="table-wrap" tabindex="0" aria-label="原始清单预览，可左右和上下滚动"></div><button id="commitList" class="primary">确认导入此清单</button></div>
+</section>
+<section class="card"><div class="section-title"><span class="step">2</span><h2>自动获取正文</h2></div>
+<div class="actions"><label class="channel"><input id="channelZotero" type="checkbox" checked>Zotero批量导入优先</label><label class="channel"><input id="channelScansci" type="checkbox" checked>ScanSci补齐缺失正文</label></div>
+<div class="actions"><button id="downloadStart" class="primary">开始获取或续跑</button><button id="downloadPause">暂停后续任务</button><button id="downloadRetry">重试缺失PDF</button><button id="manualList">导出缺失PDF清单（Excel）</button></div>
+<div class="pdf-overview" aria-label="正文PDF接收情况"><div class="pdf-total"><span>已有PDF（获取完成）</span><p><strong id="pdfReceivedCount">0</strong><span>篇</span></p></div><div class="pdf-total manual-total"><span>缺PDF（需手动补充）</span><p><strong id="pdfManualCount">0</strong><span>篇</span></p></div><div class="pdf-total"><span>正文无法取得</span><p><strong id="pdfUnobtainableCount">0</strong><span>篇</span></p></div></div>
+<p id="downloadProgress" class="download-run-state" role="status" aria-live="polite"></p>
+<div class="table-filters"><label>状态<select id="downloadStatusFilter"><option value="all">全部</option></select></label><label class="filter-search">查找文献<input id="downloadSearch" type="search" placeholder="题名、DOI、原表编号"></label><span id="downloadTaskCount" class="small"></span></div>
+<div id="downloadTasks" class="table-wrap"></div>
+<details><summary>Zotero桥接设置</summary><p>在Zotero插件管理中安装桥接插件，再从工具菜单选择“连接文献资料入库工作台”。</p><a href="/zotero-intake-bridge.xpi" download>下载Zotero桥接插件</a></details></section>
+<section class="card"><div class="section-title"><span class="step">3</span><h2>接收已有或人工补交的正文PDF</h2></div>
+<div class="form-row"><label>批量选择PDF<input id="bulkFiles" type="file" accept=".pdf" multiple></label><button id="receiveBulk" class="primary">接收PDF</button><button id="scanInbox">扫描项目补件文件夹</button></div><p id="inboxPath" class="small"></p><p id="uploadProgress" role="status"></p>
+<div id="uploadResults" aria-live="polite"></div><div id="unmatched"></div>
+<div class="material-refresh"><button id="updateMaterials" class="primary">更新资料</button><button id="completeManualBody" type="button">正文人工下载已完成</button></div><p id="manualBodyScope" class="small">确认后，将当前项目仍缺正文PDF的文献标记为无法取得。</p>
+</section>
+
+</div></main>
+<script>const INTAKE_TOKEN='__TOKEN__';</script><script src="/project_rules.js"></script><script src="/intake.js"></script></body><script src="/console_nav.js"></script></html>

@@ -1,0 +1,11 @@
+version: '1.0'
+frontmatter_max_chars: 6500
+strong_title_score: 0.94
+review_title_score: 0.72
+minimum_text_chars_per_page: 100
+max_pdf_pages: 600
+max_pdf_bytes: 104857600
+auto_ready_requires_printed_page_range: true
+auto_ready_requires_full_text_sections: true
+never_use_filename_as_identity: true
+ocr: false

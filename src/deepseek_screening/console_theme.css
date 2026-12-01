@@ -1,0 +1,48 @@
+/* Shared C-direction system: light header, readable navigation, calm working surfaces. */
+:root{color-scheme:only light;--console-bg:#f2f5f8;--console-ink:#20374a;--console-accent:#126974;--console-line:#dce5eb;font-family:"Microsoft YaHei",sans-serif}
+html,body{background:var(--console-bg);color:var(--console-ink)}
+body>header{background:#fff;padding:20px 24px 14px;color:var(--console-ink)}
+body>header .wrap{max-width:none;padding:0}body>header h1{font-size:24px;font-weight:600;letter-spacing:.2px;margin:0 0 6px}body>header p{font-size:14px;margin:0;color:#647888}body>header .eyebrow{display:none}
+.console-nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0;padding:0 24px;min-height:56px;background:#fff;border-bottom:1px solid var(--console-line);flex-shrink:0}
+.console-nav a{font-size:16px;font-weight:500;color:#597185;text-decoration:none;display:inline-flex;align-items:center;min-height:46px;padding:0 14px;border-radius:6px 6px 0 0;border-bottom:2px solid transparent;white-space:nowrap}
+.console-nav a[aria-current=page]{color:var(--console-accent);border-color:var(--console-accent);font-weight:600;background:#edf6f3}
+.console-nav a:hover{color:var(--console-accent);background:#f5f9fa}
+.console-nav .console-project-name{margin-left:auto;font-size:14px;color:#597185;white-space:nowrap}
+main.wrap,body:not(.console-final)>main{max-width:1560px}
+button,.button,input,select,textarea{border-radius:6px}button,.button{transition:background .15s ease-out}
+button.primary,.button.primary{background:var(--console-accent);border-color:var(--console-accent);color:white}
+button.primary:hover,.button.primary:hover{background:#185540;color:white}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--console-accent);outline-offset:3px}
+p,td{line-height:1.7;text-wrap:pretty}.card,.panel,section:not(.layout){border-radius:12px}
+.notice{border-left-width:1px;border-radius:6px}.badge{border-radius:4px}
+#prepareView>.panel{border-radius:12px;box-shadow:none;padding:20px}
+#editor .prep-paper .title{font-size:16px}.rule-detail-panel .rule-detail-quote{font-size:16px;line-height:1.75;max-height:480px}
+.rule-detail-criterion{font-size:15px}.rule-map-tile span{font-size:12px}.review-rule-choice{font-size:14px}
+.review-actions{position:sticky;bottom:0;padding:12px;background:#fff;border-top:1px solid var(--console-line);z-index:2}
+.result p,.result li{font-size:16px}.rule-evidence-meta,.rule-reference{font-size:14px}
+#filePreviewViewport{background:var(--console-bg)}
+body:has(.list-card) .layout{grid-template-columns:minmax(320px,.35fr) minmax(0,.65fr);gap:20px}
+.list-card .record{border-color:transparent;font-size:14px}.list-card .record.selected{border-color:#a9cfc9;background:#edf6f3}
+.list-card{position:sticky;top:16px;align-self:start}
+table{font-size:14px}
+@media(max-width:900px){body:has(.list-card) .layout{grid-template-columns:1fr}.list-card{position:static}.console-nav{gap:18px;flex-wrap:nowrap;overflow:auto;padding:0 16px}.console-nav a{white-space:nowrap}body>header{padding:16px}body>header h1{font-size:20px}}
+@media(prefers-reduced-motion:reduce){button,.button{transition:none}}
+
+/* Supplementary queue: one line per record. */
+.list-card{padding:16px}.list-card h2{font-size:17px;margin-bottom:12px}
+.list-card .records{margin-top:10px;scrollbar-gutter:stable}
+.list-card .record{
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:center;
+  gap:8px;
+  min-height:32px;
+  padding:4px 8px;
+  margin-bottom:2px;
+  line-height:1.35;
+}
+.list-card .record strong{font-size:12px;white-space:nowrap}
+.list-card .record .record-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-card .record .badge{margin-left:0;padding:2px 5px;font-size:11px;font-weight:500;white-space:nowrap}
+
+.billing-reconcile{margin-top:14px;padding-top:10px;border-top:1px solid #ded7bf}.billing-reconcile summary{cursor:pointer;font-weight:600}.billing-reconcile label{display:block;margin:10px 0}.billing-reconcile .actual-cost{width:180px;max-width:100%;margin-left:8px}.billing-unknown>button{margin:4px 0 8px}

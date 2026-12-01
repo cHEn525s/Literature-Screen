@@ -1,0 +1,37 @@
+{
+  "deepseek": {
+    "name": "DeepSeek 官方（推荐）", "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash", "rates": [2, 8], "protocol": "DeepSeek Thinking 协议",
+    "rules": [
+      ["flash", [["off", "关闭思考"], ["low", "低 (low)"], ["high", "高 (high)"], ["max", "极高 (max)"]]],
+      ["reasoner", [["default", "模型内置思考（无需传参）"]]],
+      ["", [["default", "标准模式（无思考档位）"]]]
+    ]
+  },
+  "openai": {
+    "name": "OpenAI 官方", "base_url": "https://api.openai.com/v1",
+    "model": "o4-mini", "rates": [5, 20], "protocol": "OpenAI reasoning_effort 协议",
+    "rules": [
+      ["^(o\\d|gpt-5)", [["default", "接口默认"], ["low", "低 (low)"], ["medium", "中 (medium)"], ["high", "高 (high)"]]],
+      ["", [["default", "标准模式（无推理档位）"]]]
+    ]
+  },
+  "bailian": {
+    "name": "阿里云百炼（DashScope）", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen3-max", "rates": [2, 6], "protocol": "百炼 enable_thinking 协议",
+    "rules": [
+      ["qwen3", [["default", "接口默认"], ["off", "关闭思考"], ["on", "开启思考"]]],
+      ["", [["default", "标准模式（按模型默认）"]]]
+    ]
+  },
+  "openrouter": {
+    "name": "OpenRouter（多模型聚合）", "base_url": "https://openrouter.ai/api/v1",
+    "model": "deepseek/deepseek-r1", "rates": [4, 16], "protocol": "OpenRouter reasoning 协议",
+    "rules": [["", [["default", "接口默认（最稳）"], ["low", "低"], ["medium", "中"], ["high", "高"]]]]
+  },
+  "custom": {
+    "name": "自定义 OpenAI 兼容接口", "base_url": "",
+    "model": "", "rates": [2, 8], "protocol": "标准 OpenAI 兼容（默认不传私有扩展参数）",
+    "rules": [["", [["default", "不额外传参（最稳兼容）"], ["low", "低 (low)"], ["medium", "中 (medium)"], ["high", "高 (high)"]]]]
+  }
+}
