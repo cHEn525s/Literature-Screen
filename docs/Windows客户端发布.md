@@ -1,6 +1,6 @@
 # Literature-Screen Windows 构建与发布
 
-本页供维护者构建及发布安装包。当前版本在应用内显示新版，用户从 GitHub Releases 下载并覆盖安装。同门安装和日常操作见图文指南。客户端支持带 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。[图文使用指南](user-guide.md) · [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)
+本页介绍如何构建及发布 Windows 安装包。客户端会提示新版，用户可从 GitHub Releases 下载并覆盖安装。客户端支持安装了 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。安装和日常操作见图文使用手册。[图文使用手册](user-guide.md) · [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download)
 
 ## 构建与发布
 
@@ -47,7 +47,7 @@ $release = @{
 ## 发布到 GitHub Releases
 
 1. 将审核过的源码提交到仓库，创建与应用版本一致的标签 `v<版本>` 和 Release 草稿。
-2. 上传安装包及同一次构建的 `latest.json`。核对版本、文件名、SHA-256 和签名状态，在发布说明中标记签名状态并附 SHA-256。核对草稿资产后发布并设为最新 Release。同门从 Assets 下载安装包。[安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest) · [GitHub Release 管理](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+2. 上传安装包及同一次构建的 `latest.json`。核对版本、文件名、SHA-256 和签名状态，在发布说明中注明签名状态并附 SHA-256。核对草稿资产后发布并设为最新 Release。安装包在发布页的 **Assets** 中提供。[安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest) · [GitHub Release 管理](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 3. 维护固定的清单链接。应用检查更新时读取最新 Release 的 `latest.json`，安装包 URL 指向具体版本标签的资产。两项均可匿名通过 HTTPS 获取。[GitHub Release 下载链接](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
 
 发布后通过未登录的网络会话下载清单和安装包，重新核对 SHA-256。用一个独立 Windows 工作区从旧版点击「检查更新」，核对打开的 GitHub 页面。覆盖安装后启动新版，复查版本、原项目、材料和已保存决定。

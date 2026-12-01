@@ -1,6 +1,6 @@
 # Literature-Screen
 
-Windows 文献筛查工作台，适合拿到分工表后逐篇核对正文、登记补充材料、保存人工裁决，最后交回一份回填 Excel 和配套文件。每一轮使用独立项目，复核时可以从同一条记录找回正文、判断理由和裁决历史。
+Literature-Screen 是面向个人和团队的 Windows 文献筛查工作台。导入文献清单后，可以逐篇核对正文和补充材料、保存筛查决定，并导出回填后的 Excel 和配套文件。各项目独立保存资料和裁决历史，复核时可从同一条记录找回判断依据。
 
 **[下载 Windows 安装包](https://github.com/cHEn525s/Literature-Screen/releases/latest)** · **[图文使用手册](docs/user-guide.md)** · **[常见问题](docs/faq.md)**
 
@@ -8,7 +8,7 @@ Windows 文献筛查工作台，适合拿到分工表后逐篇核对正文、登
 
 1. **安装客户端。** 在下载页展开 **Assets**，选择 `Literature-Screen-Setup-<版本>.exe`。适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime。1.1.0 首发包未签名，发布说明列有 SHA-256 供核对。[1.1.0 发布说明](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0)
 2. **选择工作区。** 首次启动时选一个空文件夹，或选回已有的 Literature-Screen 工作区。只做人工审核可以把 API Key 留空。每轮在「管理项目 → 新建项目」里建一个项目。[首次设置与建项目图解](docs/user-guide.md#install)
-3. **打开第一篇。** 在「文献库与入库」导入分工表，预览正确的工作表后确认。添加 PDF，再进「筛查与裁决台」选中该篇。中间看正文，右侧查规则，底部写备注并保存决定。[从分工表到第一次裁决](docs/user-guide.md#first-record)
+3. **打开第一篇。** 在「文献库与入库」导入 Excel 文献清单，核对预览中的工作表后确认。添加 PDF，再进「筛查与裁决台」选中该篇。中间看正文，右侧查规则，底部写备注并保存决定。[从导入清单到第一次裁决](docs/user-guide.md#first-record)
 
 ![筛查与裁决台。左侧所选文献对应中间的 PDF，右侧引文卡标有规则编号与页码，底部可保存三种裁决](docs/guide-images/screening.png)
 
@@ -30,7 +30,7 @@ flowchart TD
 | 手头的任务 | 应用入口 | 按图操作 |
 | --- | --- | --- |
 | 新开一轮，接收 Excel、DOI 清单、交接包或 PDF | 文献库与入库 | [建项目、核对导入、补正文](docs/user-guide.md#intake) |
-| 使用组内标准，核对本轮的 16 条规则和附件保留口径 | 项目规则 | [选模板、导入 Word 或 YAML、确认差异](docs/user-guide.md#rules) |
+| 应用项目筛查标准，核对 16 条规则和附件保留条件 | 项目规则 | [选模板、导入 Word 或 YAML、确认差异](docs/user-guide.md#rules) |
 | 逐篇看原文，保存纳入、排除理由和待核实疑点 | 筛查与裁决台 | [定位引文、保存与撤销裁决](docs/user-guide.md#screening) |
 | 用 AI 辅助筛查一篇或一批，管理范围与费用 | 筛查与裁决台 | [批量设置、暂停和重试](docs/user-guide.md#batch-ai) |
 | 查一篇的补充材料，区分结果、混合文件和纯方案 | 补充材料中心 | [查线索、补件、判断哪些文件交付](docs/user-guide.md#supplements) |
@@ -45,7 +45,7 @@ flowchart TD
 
 | 入口 | 内容 |
 | --- | --- |
-| [图文使用手册](docs/user-guide.md) · [常见问题](docs/faq.md) | 给使用客户端的同学，按任务查操作、状态和处理办法 |
+| [图文使用手册](docs/user-guide.md) · [常见问题](docs/faq.md) | 查看安装步骤、日常操作和常见问题的处理方法 |
 | [Windows 构建与发布](docs/Windows客户端发布.md) | 给维护者，说明构建环境、分发审计和发布流程 |
 | [桌面客户端源码](src/literature_screen/) · [业务模块](src/deepseek_screening/) | 界面、项目、人工裁决、附件和交付逻辑 |
 | [桌面回归用例](tests/desktop/) · [构建工具](tools/) | 用合成数据验证流程，构建和检查分发文件 |

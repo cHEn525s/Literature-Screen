@@ -6,8 +6,8 @@
 
 | 我看到什么 | 怎样处理 |
 | --- | --- |
-| GitHub 下载页同时有 EXE、`latest.json` 和 Source code | 展开 **Assets**，运行文件名以 `Literature-Screen-Setup-` 开头的 `.exe`。`latest.json` 供客户端检查版本，Source code 是给维护者的源码归档。[1.1.0 安装文件与校验值](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0) |
-| Windows 显示「未知发布者」 | 1.1.0 首发安装包未签名。核对发布页的文件名和 SHA-256。如果学校管理的电脑禁止运行未签名程序，由设备管理员确认可用安装方式。 |
+| GitHub 下载页同时有 EXE、`latest.json` 和 Source code | 展开 **Assets**，运行文件名以 `Literature-Screen-Setup-` 开头的 `.exe`。`latest.json` 是客户端用来检查版本的清单。Source code 提供该版本的源码归档。[1.1.0 安装文件与校验值](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0) |
+| Windows 显示「未知发布者」 | 1.1.0 首发安装包未签名。核对发布页的文件名和 SHA-256。如果设备策略禁止运行未签名程序，请联系设备管理员确认可用的安装方式。 |
 | 「软件版本与更新」提示没有发布源，或检查失败 | 先用浏览器打开官方发布清单，确认能看到或下载 JSON。再对照图文手册核对第一栏的完整地址，手动更新渠道的证书栏留空。若网络暂时无法读取清单，可直接从 Releases 下载。[官方发布清单](https://github.com/cHEn525s/Literature-Screen/releases/latest/download/latest.json) · [发布源填写图](user-guide.md#update-source) |
 | 安装或换电脑后，左上角显示「暂无项目」 | 在「设置与环境诊断」核对工作区路径。用「工作区目录 → 更改…」选择原工作区的顶层目录，再用项目下拉框选原批次。如果在迁移，先确认复制的目录含 `settings.json` 和 `projects`。[工作区与备份](user-guide.md#settings) |
 
