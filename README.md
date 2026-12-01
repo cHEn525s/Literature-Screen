@@ -1,37 +1,51 @@
 # Literature-Screen
 
-Literature-Screen 是 Windows 文献筛查工作台。每个批次有独立项目，从清单入库、正文与附件核查，到人工裁决和 Excel 回填，都可以沿着同一篇文献的记录完成。
+Windows 文献筛查工作台，适合拿到分工表后逐篇核对正文、登记补充材料、保存人工裁决，最后交回一份回填 Excel 和配套文件。每一轮使用独立项目，复核时可以从同一条记录找回正文、判断理由和裁决历史。
 
-[安装与初始设置](docs/user-guide.md#install) · [完整图文指南](docs/user-guide.md) · [维护者构建与发布](docs/Windows客户端发布.md)
+**[下载 Windows 安装包](https://github.com/cHEn525s/Literature-Screen/releases/latest)** · **[图文使用手册](docs/user-guide.md)** · **[常见问题](docs/faq.md)**
 
-## 从清单到交付
+## 第一次使用
+
+1. **安装客户端。** 在下载页展开 **Assets**，选择 `Literature-Screen-Setup-<版本>.exe`。适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime。1.1.0 首发包未签名，发布说明列有 SHA-256 供核对。[1.1.0 发布说明](https://github.com/cHEn525s/Literature-Screen/releases/tag/v1.1.0)
+2. **选择工作区。** 首次启动时选一个空文件夹，或选回已有的 Literature-Screen 工作区。只做人工审核可以把 API Key 留空。每轮在「管理项目 → 新建项目」里建一个项目。[首次设置与建项目图解](docs/user-guide.md#install)
+3. **打开第一篇。** 在「文献库与入库」导入分工表，预览正确的工作表后确认。添加 PDF，再进「筛查与裁决台」选中该篇。中间看正文，右侧查规则，底部写备注并保存决定。[从分工表到第一次裁决](docs/user-guide.md#first-record)
+
+![筛查与裁决台。左侧所选文献对应中间的 PDF，右侧引文卡标有规则编号与页码，底部可保存三种裁决](docs/guide-images/screening.png)
+
+## 一轮筛查怎么走
 
 ```mermaid
-flowchart LR
-    A["建项目<br/>选规则"] --> B["导清单<br/>登记正文"]
-    B --> C["读正文<br/>保存人工裁决"]
-    C --> D["核查补件<br/>判读附件"]
-    D --> E["对账并导出<br/>核对 ZIP"]
-    E --> F["发出交付包<br/>登记提交"]
+flowchart TD
+    A["建项目 · 确认规则"] --> B["导入清单 · 匹配正文"]
+    B --> C["阅读正文"]
+    B --> D["按需运行 AI 初筛"]
+    D --> C
+    C --> E["保存人工裁决"]
+    E -->|纳入| F["核查、补齐和判读附件"]
+    E -->|排除或待核实，写明理由| G["对账 · 预览 Excel 回填"]
+    F --> G
+    G --> H["导出 ZIP · 发出后登记"]
 ```
 
-正文 AI 初筛和附件 AI 判读均可按需启用。正文初筛给出 16 项规则结果和可定位引文，由审阅者保存纳入、排除或待核实。
+| 手头的任务 | 应用入口 | 按图操作 |
+| --- | --- | --- |
+| 新开一轮，接收 Excel、DOI 清单、交接包或 PDF | 文献库与入库 | [建项目、核对导入、补正文](docs/user-guide.md#intake) |
+| 使用组内标准，核对本轮的 16 条规则和附件保留口径 | 项目规则 | [选模板、导入 Word 或 YAML、确认差异](docs/user-guide.md#rules) |
+| 逐篇看原文，保存纳入、排除理由和待核实疑点 | 筛查与裁决台 | [定位引文、保存与撤销裁决](docs/user-guide.md#screening) |
+| 用 AI 辅助筛查一篇或一批，管理范围与费用 | 筛查与裁决台 | [批量设置、暂停和重试](docs/user-guide.md#batch-ai) |
+| 查一篇的补充材料，区分结果、混合文件和纯方案 | 补充材料中心 | [查线索、补件、判断哪些文件交付](docs/user-guide.md#supplements) |
+| 把结论写回 Excel，发给接收方 | 交付与导出 | [查看未通过项、选回填列、打包和登记](docs/user-guide.md#delivery) |
+| 换工作区、设置模型或检查客户端更新 | 设置与环境诊断 | [模型与工作区](docs/user-guide.md#settings) · [检查更新与覆盖安装](docs/user-guide.md#updates) |
 
-![裁决台左侧是文献队列，中间是定位到引文页的 PDF，右侧是规则、引文和裁决按钮](docs/guide-images/screening.png)
+## 以后怎样更新
 
-## 从哪里开始
+在「设置与环境诊断 → 软件版本与更新」点「检查更新」。有新版时，从提示中点「打开 GitHub 下载页」，下载对应的安装包。等任务结束，关闭客户端并覆盖安装，重新打开后选用原工作区即可继续。[更新发布源的填写示例](docs/user-guide.md#update-source)
 
-1. 在 GitHub Releases 的 **Assets** 下载已发布的 `Literature-Screen-Setup-<版本>.exe`。客户端支持配有 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。首发安装包未签名，Windows 可能提示或按设备策略拦截。[下载入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
-2. 双击安装。首次启动时选一个独立工作区保存项目、材料和交付版本。只做人工审核时可以把 API Key 留空。
-3. 打开「文献库与入库」，新建项目并导入清单。按下面的入口完成该批次。
+## 仓库目录
 
-| 应用入口 | 可完成的操作 |
+| 入口 | 内容 |
 | --- | --- |
-| [文献库与入库](docs/user-guide.md#intake) | 建项目、从交接包或清单导入、匹配正文、补件和导出缺失清单 |
-| [项目规则](docs/user-guide.md#rules) | 选择模板、核对和应用 Word 或 YAML 规则、导出当前规则 |
-| [筛查与裁决台](docs/user-guide.md#screening) | 阅读 PDF、定位引文、运行初筛、保存裁决、导出单篇验证包 |
-| [补充材料中心](docs/user-guide.md#supplements) | 核查线索、抓取和补传附件、判读并记录缺件原因 |
-| [交付与导出](docs/user-guide.md#delivery) | 核对裁决与材料、预览 Excel 回填、导出 ZIP、登记实际提交 |
-| [设置与环境诊断](docs/user-guide.md#settings) | 配置模型、预算、并发、下载监听、工作区和版本更新 |
-
-在「设置与环境诊断 → 软件版本与更新」点击「检查更新」。发现新版后，打开 GitHub 下载页，下载同版本的安装包并覆盖安装。再次启动时继续使用原工作区。[检查并安装新版](docs/user-guide.md#updates)
+| [图文使用手册](docs/user-guide.md) · [常见问题](docs/faq.md) | 给使用客户端的同学，按任务查操作、状态和处理办法 |
+| [Windows 构建与发布](docs/Windows客户端发布.md) | 给维护者，说明构建环境、分发审计和发布流程 |
+| [桌面客户端源码](src/literature_screen/) · [业务模块](src/deepseek_screening/) | 界面、项目、人工裁决、附件和交付逻辑 |
+| [桌面回归用例](tests/desktop/) · [构建工具](tools/) | 用合成数据验证流程，构建和检查分发文件 |

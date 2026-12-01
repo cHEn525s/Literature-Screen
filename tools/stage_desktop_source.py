@@ -22,11 +22,12 @@ FILES = {
     "tools/audit_desktop_release.py", "tools/build_desktop_release.ps1", "tools/create_desktop_venv.py",
     "tools/installer.iss", "tools/local_attachment_ocr.ps1", "tools/scansci_supplementary_worker.py",
     "tools/stage_desktop_source.py",
-    "docs/Windows绿色版使用说明.txt", "docs/Windows客户端发布.md", "docs/user-guide.md",
+    "docs/Windows绿色版使用说明.txt", "docs/Windows客户端发布.md", "docs/user-guide.md", "docs/faq.md",
 }
 GUIDE_IMAGES = (
-    "ai-batch", "body-check", "delivery", "delivery-package", "intake", "onboarding", "rules", "screening",
-    "settings", "supplement-files", "supplements", "update", "update-release",
+    "ai-batch", "attachment-choice", "body-check", "delivery", "delivery-package", "delivery-target",
+    "exclude-reasons", "intake", "list-preview", "onboarding", "project-create", "rule-diff", "rules",
+    "screening", "settings", "supplement-files", "supplements", "update", "update-release", "update-source",
 )
 CODE = {".py", ".html", ".js", ".css"}
 TEST_CODE = {".py", ".ps1", ".cjs"}
