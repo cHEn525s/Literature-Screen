@@ -61,11 +61,22 @@ export class SettingsPage {
       }
       status(el('updateState'), 'warn', '有新版 v' + info.latest_version);
       const pub = info.published_at ? info.published_at.slice(0, 19).replace('T', ' ') : '—';
-      modal('发现新版本 v' + info.latest_version,
-        `<p><strong>当前版本 v${esc(info.current_version)} → 新版本 v${esc(info.latest_version)}</strong></p>
+      const title = '发现新版本 v' + info.latest_version;
+      const details = `<p><strong>当前版本 v${esc(info.current_version)} → 新版本 v${esc(info.latest_version)}</strong></p>
         <p class="hint">发布时间：${esc(pub)} · 安装包：${esc(info.installer.filename)}</p>
-        <div class="rule-detail">${esc(info.notes || '包含问题修复与体验改进。').replace(/\n/g, '<br>')}</div>
-        <p class="hint">请先结束后台任务。安装包通过 SHA-256 和发布者签名校验后，应用会退出、安装并自动打开新版。</p>`,
+        <div class="rule-detail">${esc(info.notes || '包含问题修复与体验改进。').replace(/\n/g, '<br>')}</div>`;
+      if (info.install_mode === 'manual') {
+        modal(title, details +
+          '<p class="hint">在 GitHub 的 Assets 中下载安装包。等后台任务结束后关闭应用，覆盖安装后继续使用原工作区。</p>',
+          '打开 GitHub 下载页', async () => {
+            if (!await native('open_url', info.release_url)) {
+              throw new Error('无法打开默认浏览器，请在浏览器中访问 GitHub Releases。');
+            }
+          });
+        return;
+      }
+      modal(title, details +
+        '<p class="hint">请先结束后台任务。安装包通过 SHA-256 和发布者签名校验后，应用会退出、安装并自动打开新版。</p>',
         '下载并安装更新', async () => {
           status(el('updateState'), 'brand', '下载校验中…');
           let res;

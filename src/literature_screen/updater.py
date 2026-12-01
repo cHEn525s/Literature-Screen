@@ -1,4 +1,4 @@
-"""In-app HTTPS update check, SHA-256 & Authenticode verification, and graceful handoff."""
+"""Check for HTTPS updates and hand off signed installers to Windows."""
 import hashlib
 import json
 import os
@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from deepseek_screening.common import now
-from .version import APP_VERSION, DEFAULT_FEED_URL, DEFAULT_PUBLISHER
+from .version import APP_VERSION, DEFAULT_FEED_URL, DEFAULT_PUBLISHER, GITHUB_RELEASES_URL
 
 MAX_MANIFEST_BYTES = 256 * 1024
 MAX_INSTALLER_BYTES = 512 * 1024 * 1024
@@ -76,6 +76,9 @@ def check_update(feed_url="", *, current_version=APP_VERSION, transport=None):
     remote_version = str(manifest.get("version") or "").strip()
     remote_tuple = parse_version(remote_version)
     current_tuple = parse_version(current_version)
+    install_mode = manifest.get("install_mode", "signed")
+    if install_mode not in ("signed", "manual"):
+        raise ValueError("更新清单的安装方式无效。")
     installer = manifest.get("installer")
     if not isinstance(installer, dict):
         raise ValueError("更新清单缺少安装包信息。")
@@ -91,15 +94,19 @@ def check_update(feed_url="", *, current_version=APP_VERSION, transport=None):
         raise ValueError("更新清单中的安装包大小无效。")
 
     available = remote_tuple > current_tuple
-    return {
+    result = {
         "status": "available" if available else "up_to_date",
         "current_version": current_version,
         "latest_version": remote_version,
+        "install_mode": install_mode,
         "published_at": str(manifest.get("published_at") or "").strip(),
         "notes": str(manifest.get("notes") or "").strip(),
         "checked_at": now(),
         "installer": {"filename": filename, "url": download_url, "sha256": sha256, "size": size},
     }
+    if install_mode == "manual":
+        result["release_url"] = f"{GITHUB_RELEASES_URL}/tag/v{remote_version.lstrip('vV')}"
+    return result
 
 
 def verify_authenticode(path, *, expected_publisher=""):

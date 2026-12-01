@@ -26,7 +26,7 @@ FILES = {
 }
 GUIDE_IMAGES = (
     "ai-batch", "body-check", "delivery", "delivery-package", "intake", "onboarding", "rules", "screening",
-    "settings", "supplement-files", "supplements", "update",
+    "settings", "supplement-files", "supplements", "update", "update-release",
 )
 CODE = {".py", ".html", ".js", ".css"}
 TEST_CODE = {".py", ".ps1", ".cjs"}

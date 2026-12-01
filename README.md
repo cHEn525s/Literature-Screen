@@ -21,7 +21,7 @@ flowchart LR
 
 ## 从哪里开始
 
-1. 在 GitHub Releases 的 **Assets** 下载已发布的 `Literature-Screen-Setup-<版本>.exe`。客户端支持配有 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。[下载入口](https://github.com/cHEn525s/Literature-Screen/releases)
+1. 在 GitHub Releases 的 **Assets** 下载已发布的 `Literature-Screen-Setup-<版本>.exe`。客户端支持配有 Microsoft Edge WebView2 Runtime 的 Windows 10/11 x64。首发安装包未签名，Windows 可能提示或按设备策略拦截。[下载入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
 2. 双击安装。首次启动时选一个独立工作区保存项目、材料和交付版本。只做人工审核时可以把 API Key 留空。
 3. 打开「文献库与入库」，新建项目并导入清单。按下面的入口完成该批次。
 
@@ -34,4 +34,4 @@ flowchart LR
 | [交付与导出](docs/user-guide.md#delivery) | 核对裁决与材料、预览 Excel 回填、导出 ZIP、登记实际提交 |
 | [设置与环境诊断](docs/user-guide.md#settings) | 配置模型、预算、并发、下载监听、工作区和版本更新 |
 
-在「设置与环境诊断 → 软件版本与更新」点击「检查更新」。正式安装版通过 GitHub Releases 上的 HTTPS 清单获取新版。[检查并安装新版](docs/user-guide.md#updates)
+在「设置与环境诊断 → 软件版本与更新」点击「检查更新」。发现新版后，打开 GitHub 下载页，下载同版本的安装包并覆盖安装。再次启动时继续使用原工作区。[检查并安装新版](docs/user-guide.md#updates)

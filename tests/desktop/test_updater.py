@@ -60,10 +60,31 @@ def test_update_check_up_to_date_and_https_required(tmp_path):
     assert boot["app_version"] == APP_VERSION
     result = api.dispatch("POST", "app/update/check", {})
     assert result["status"] == "up_to_date" and result["latest_version"] == APP_VERSION
+    assert result["install_mode"] == "signed"
     with pytest.raises(ValueError, match="已是最新"):
         api.dispatch("POST", "app/update/install", {"confirmed": True})
     with pytest.raises(ValueError, match="HTTPS"):
         ws.save({"update_feed_url": "http://releases.example.org/latest.json"})
+
+
+def test_manual_update_links_to_versioned_release_without_downloading(tmp_path):
+    blob = b"MZ-manual-installer"
+    manifest = {**manifest_for("9.9.9", blob), "install_mode": "manual"}
+    manifest["release_url"] = "https://unrelated.example.org/offer"
+
+    def feed_only(request):
+        assert request.url.path == "/latest.json"
+        return httpx.Response(200, json=manifest)
+
+    ws, api = make_desktop(tmp_path, httpx.MockTransport(feed_only))
+    ws.save({"update_feed_url": "https://releases.example.org/latest.json"})
+    result = api.dispatch("POST", "app/update/check", {})
+    assert result["status"] == "available"
+    assert result["install_mode"] == "manual"
+    assert result["release_url"] == "https://github.com/cHEn525s/Literature-Screen/releases/tag/v9.9.9"
+    with pytest.raises(ValueError, match="手动安装"):
+        api.dispatch("POST", "app/update/install", {"confirmed": True})
+    assert not (ws.root / ".updates").exists()
 
 
 def test_update_download_sha_and_real_authenticode_reject_unsigned(tmp_path):

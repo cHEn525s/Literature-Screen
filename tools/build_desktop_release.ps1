@@ -7,7 +7,8 @@
     [string]$SignerThumbprint = '',
     [string]$SignTool = '',
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
-    [string]$ReleaseNotes = ''
+    [string]$ReleaseNotes = '',
+    [switch]$ManualUpdate
 )
 $ErrorActionPreference = 'Stop'
 $program = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -52,11 +53,21 @@ if (-not $PortableOnly) {
     $iscc = (Resolve-Path -LiteralPath $iscc).Path
 }
 
-$publish = [bool]($FeedUrl -or $BaseDownloadUrl -or $SignerThumbprint)
+$publish = [bool]($ManualUpdate -or $FeedUrl -or $BaseDownloadUrl -or $SignerThumbprint)
+$signInstaller = $publish -and -not $ManualUpdate
 $publisher = ''
+if ($ManualUpdate) {
+    if ($FeedUrl -or $BaseDownloadUrl -or $SignerThumbprint) {
+        throw '手动更新由项目 GitHub Releases 分发。请只指定 -ManualUpdate。'
+    }
+    $releasesUrl = & $python -c "import runpy,sys; print(runpy.run_path(sys.argv[1])['GITHUB_RELEASES_URL'])" (Join-Path $program 'src\literature_screen\version.py')
+    if ($LASTEXITCODE -or -not $releasesUrl) { throw '无法读取项目 GitHub Releases 地址。' }
+    $FeedUrl = "$releasesUrl/latest/download/latest.json"
+    $BaseDownloadUrl = "$releasesUrl/download/v$appVersion"
+}
 if ($publish) {
-    if ($PortableOnly -or -not ($FeedUrl -and $BaseDownloadUrl -and $SignerThumbprint)) {
-        throw '正式发布需要同时指定 -FeedUrl、-BaseDownloadUrl、-SignerThumbprint，并构建安装包。'
+    if ($PortableOnly -or -not ($FeedUrl -and $BaseDownloadUrl) -or ($signInstaller -and -not $SignerThumbprint)) {
+        throw '发布需要构建安装包。请指定 -ManualUpdate，或同时指定 -FeedUrl、-BaseDownloadUrl 和 -SignerThumbprint。'
     }
     foreach ($url in @($FeedUrl, $BaseDownloadUrl)) {
         $parsedUrl = $null
@@ -66,6 +77,8 @@ if ($publish) {
         }
     }
     if ([uri]::new($BaseDownloadUrl).Query) { throw '安装包下载基址不能包含查询字符串。' }
+}
+if ($signInstaller) {
     $thumbprint = ($SignerThumbprint -replace '\s', '').ToUpperInvariant()
     if ($thumbprint -notmatch '^[0-9A-F]{40}$') { throw '代码签名证书指纹格式无效。' }
     $certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumbprint" -ErrorAction SilentlyContinue
@@ -156,7 +169,7 @@ try {
         & $iscc "/DBundleDir=$bundle" "/DAppVersion=$appVersion" "/O$stage" (Join-Path $PSScriptRoot 'installer.iss')
         if ($LASTEXITCODE) { throw 'Inno Setup 构建失败。' }
         $setupFile = Join-Path $stage $setupName
-        if ($publish) {
+        if ($signInstaller) {
             & $SignTool sign @machineStore /sha1 $thumbprint /fd SHA256 /tr $TimestampUrl /td SHA256 $setupFile
             if ($LASTEXITCODE) { throw '安装包签名或时间戳失败。' }
             & $SignTool verify /pa /v $setupFile
@@ -170,7 +183,7 @@ try {
         $setupSha = (Get-FileHash -LiteralPath $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $setupSize = (Get-Item -LiteralPath $setupFile).Length
         $audit | Add-Member -NotePropertyName installer -NotePropertyValue @{
-            filename=$setupName; sha256=$setupSha; size=$setupSize; signed=$publish
+            filename=$setupName; sha256=$setupSha; size=$setupSize; signed=$signInstaller
         }
     }
     [IO.File]::WriteAllText((Join-Path $stage '分发审计.json'), ($audit | ConvertTo-Json -Depth 4), $utf8)
@@ -187,6 +200,7 @@ try {
                 size = [int64]$setupSize
             }
         }
+        if ($ManualUpdate) { $manifest['install_mode'] = 'manual' }
         [IO.File]::WriteAllText((Join-Path $stage 'latest.json'), ($manifest | ConvertTo-Json -Depth 4), $utf8)
     }
     Copy-Item -LiteralPath $bundle -Destination $release -Recurse

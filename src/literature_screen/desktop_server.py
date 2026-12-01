@@ -55,6 +55,8 @@ class DesktopAPI:
         info = updater.check_update(feed, current_version=APP_VERSION, transport=self.transport)
         if info["status"] != "available":
             raise ValueError("当前已是最新版本，无需升级。")
+        if info["install_mode"] == "manual":
+            raise ValueError("此版本请从 GitHub 下载页手动安装。")
         expected_ver = body.get("version")
         if expected_ver and expected_ver != info["latest_version"]:
             raise ValueError("更新版本已变化，请重新检查更新。")
