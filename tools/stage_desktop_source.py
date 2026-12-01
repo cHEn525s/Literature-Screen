@@ -22,8 +22,12 @@ FILES = {
     "tools/audit_desktop_release.py", "tools/build_desktop_release.ps1", "tools/create_desktop_venv.py",
     "tools/installer.iss", "tools/local_attachment_ocr.ps1", "tools/scansci_supplementary_worker.py",
     "tools/stage_desktop_source.py",
-    "docs/Windows绿色版使用说明.txt",
+    "docs/Windows绿色版使用说明.txt", "docs/Windows客户端发布.md", "docs/user-guide.md",
 }
+GUIDE_IMAGES = (
+    "ai-batch", "body-check", "delivery", "delivery-package", "intake", "onboarding", "rules", "screening",
+    "settings", "supplement-files", "supplements", "update",
+)
 CODE = {".py", ".html", ".js", ".css"}
 TEST_CODE = {".py", ".ps1", ".cjs"}
 PROFILE_PATH = re.compile(rb"(?i)[a-z]:[\\/]+(?:users|documents and settings)[\\/]+")
@@ -32,8 +36,11 @@ PROJECT_ID = re.compile(rb"\bprj_[a-f0-9]{16}\b")
 
 def selected_files(root):
     files = {Path(p): Path(p) for p in FILES}
-    release_readme = Path("docs/Windows客户端发布.md")
+    release_readme = Path("README.github.md")
     files[Path("README.md")] = release_readme if (root / release_readme).is_file() else Path("README.md")
+    for name in GUIDE_IMAGES:
+        image = Path("docs/guide-images") / f"{name}.png"
+        files[image] = image
     for folder, suffixes in (
         ("src/literature_screen", CODE),
         ("src/deepseek_screening", CODE),
