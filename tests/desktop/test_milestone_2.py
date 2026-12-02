@@ -150,6 +150,84 @@ def test_excel_doi_previews_matching_and_missing_export(api,project,tmp_path):
     assert result["count"]==2 and len(result["rows"])==1 and file_digest(path)==before
 
 
+def test_folder_pdf_import_progress_reuse_and_partial_results(api, project, tmp_path, monkeypatch):
+    prefix = "projects/" + project.project_id + "/"
+    def post(action, **body):
+        return api.dispatch("POST", prefix + action, body)
+
+    def wait_for_job():
+        limit = time.monotonic() + 8
+        while project.busy and time.monotonic() < limit:
+            time.sleep(.02)
+        job = api.dispatch("GET", "app/events", {})["job"]
+        assert job["state"] in {"done", "error"}
+        return job
+
+    new_title, new_doi = "Radiographic outcomes for hepatic lesions", "10.1234/desktop.102"
+    xlsx = sample.workbook(tmp_path / "清单.xlsx", [(1, "old", sample.TITLE, sample.DOI, ""),
+                                                    (2, "new", new_title, new_doi, ""),
+                                                    (3, "candidate", "Radiotherapy for hepatic metastases", "10.1234/desktop.103", "")])
+    post("import/list", preview_id=post("import/list", path=str(xlsx))["preview_id"])
+    original = sample.pdf(tmp_path / "original.pdf")
+    post("import/pdfs", paths=[str(original)])
+    old_hash = file_digest(original)
+    before = file_digest(project.index_path)
+    folder = tmp_path / "正文 PDF"
+    subfolder = folder / "子目录"
+    subfolder.mkdir(parents=True)
+    (folder / "01-同一原件.PDF").write_bytes(original.read_bytes())
+    sample.pdf(folder / "02-另一版本.pdf")
+    (folder / "03-损坏.pdf").write_bytes(b"not PDF")
+    sample.pdf(folder / "04-10.1234_desktop.103.pdf", "Magma composition in a volcanic ridge", "10.1234/not-in-list")
+    new_file = sample.pdf(subfolder / "05-新正文.pdf", new_title, new_doi)
+    (subfolder / "忽略.txt").write_text("not a PDF")
+    entered, release = threading.Event(), threading.Event()
+    inspect = intake.pdf_identity.inspect_pdf
+
+    def hold(path, cfg):
+        assert path.name != "01-同一原件.PDF", "existing original should skip inspection"
+        if path.name == "02-另一版本.pdf":
+            entered.set()
+            assert release.wait(8)
+        facts = inspect(path, cfg)
+        if path == new_file:
+            # Simulate a publisher PDF whose primary extractor scrambles its first page.
+            facts.update(frontmatter_text="", own_dois=[], own_doi_evidence=[])
+        return facts
+
+    monkeypatch.setattr(intake.pdf_identity, "inspect_pdf", hold)
+    accepted = post("import/pdfs/batch", folder_path=str(folder))
+    try:
+        assert accepted["kind"] == "pdfs" and accepted["state"] == "running" and entered.wait(5)
+        status = api.dispatch("GET", "app/events", {})["job"]
+        assert status["id"] == accepted["id"] and (status["done"], status["total"]) == (1, 5)
+        assert file_digest(project.index_path) == before
+        with pytest.raises(ValueError, match="运行"):
+            post("import/pdfs/batch", folder_path=str(folder))
+    finally:
+        release.set()
+    job = wait_for_job()
+    assert job["state"] == "done" and (job["done"], job["total"]) == (5, 5)
+    assert [r["status"] for r in job["result"]["files"]] == ["reused", "conflict", "error", "unmatched", "ready"]
+    assert job["result"]["files"][3]["candidate_source_id"] == "candidate"
+    saved = {r["source_id"]: r["pdf_sha256"] for r in project.index()["records"]}
+    assert saved == {"old": old_hash, "new": file_digest(new_file), "candidate": ""}
+    received = project.review.base("new")
+    assert read(project.project / "screening/checks" / (received["check_id"] + ".json"))["found_dois"] == [new_doi]
+    assert file_digest(original) == old_hash
+    before = file_digest(project.index_path)
+
+    post("import/pdfs/batch", paths=[str(new_file)])
+    assert wait_for_job()["result"]["files"][0]["status"] == "reused"
+    assert file_digest(project.index_path) == before
+
+    empty = tmp_path / "空目录"
+    empty.mkdir()
+    post("import/pdfs/batch", folder_path=str(empty))
+    assert "没有 PDF" in wait_for_job()["error"]
+    assert file_digest(project.index_path) == before
+
+
 @pytest.mark.parametrize("ext",[".docx",".md"])
 def test_model_once_diff_confirmation_yaml_and_stale_rules(api,project,tmp_path,ext):
     calls=[]

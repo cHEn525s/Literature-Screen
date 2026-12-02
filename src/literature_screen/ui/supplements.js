@@ -145,6 +145,7 @@ export async function renderSupplements(ctx,state) {
     ctx.title('补充材料审阅台',progressLine(data),
       `<button class="btn btn-sm" id="suppExport" ${categories.incomplete+categories.unchecked?'':'disabled'}>导出待补清单</button>
       <button class="btn btn-primary btn-sm" id="suppHandoff" ${busy?'disabled':''}>导入外部交接包</button>
+      <button class="btn btn-sm" id="suppExternal" ${busy?'disabled':''}>外部 AI 判读</button>
       <button class="btn btn-sm" id="suppAi" ${busy && job.kind==='classify' || !busy && progress.pending_ai?'':'disabled'}>AI 内容判读</button>`);
     el('projectView').innerHTML = `<div id="suppWorkbench">
       <aside class="supp-queue" aria-label="文献队列">
@@ -203,6 +204,36 @@ export async function renderSupplements(ctx,state) {
     bind('suppHandoff',async()=>{
       const folder = await native('pick_directory');
       if (folder && ctx.alive()) await previewHandoff(ctx,post,{folder_path:folder,include_pending:false});
+    });
+    bind('suppExternal',()=>{
+      modal('补充材料外部 AI 判读',`<p>当前范围有 ${fmt(progress.pending_review)} 份附件待人工复核。导出原件供外部 AI 阅读，导入答复后在附件卡片查看建议和证据。</p>
+        <div class="project-actions"><button class="btn" id="suppReviewExport" ${progress.pending_review?'':'disabled'}>批量导出原件</button>
+        <button class="btn btn-primary" id="suppReviewImport">批量导入 JSON 答复</button></div>`);
+      bind('suppReviewExport',async()=>{
+        const path = await native('pick_external_review_export','supplement');
+        if (!path || !ctx.alive()) return;
+        const result = await ctx.call('supplements/external-review/export','POST',{path,...scope});
+        if (ctx.alive()) modal('附件判读包已导出',`<p>已打包 ${fmt(result.total)} 份原件。</p>${result.errors.map(e=>'<p>'+esc(e)+'</p>').join('')}`);
+      });
+      bind('suppReviewImport',async()=>{
+        const paths = await native('pick_files',true);
+        if (!paths.length || !ctx.alive()) return;
+        let imported = 0, unchanged = 0, first = '';
+        const errors = [];
+        for (const path of paths) {
+          try {
+            const r = await ctx.call('supplements/external-review/import','POST',{path});
+            imported += r.imported;
+            unchanged += r.unchanged;
+            first ||= r.first_source_id;
+            errors.push(...r.errors);
+          } catch (error) { errors.push(error.message); }
+          if (!ctx.alive()) return;
+        }
+        if (first) { state.filter = 'all'; state.sid = first; }
+        await refresh(first ? {anchor:first,focus:true} : {});
+        if (ctx.alive()) modal('附件判读导入结果',`<p>已导入 ${fmt(imported)} 份，已有相同结果 ${fmt(unchanged)} 份。</p>${errors.map(e=>'<p>'+esc(e)+'</p>').join('')}`);
+      });
     });
     bind('suppAi',()=>{
       if (busy) {

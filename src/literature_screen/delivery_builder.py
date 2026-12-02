@@ -101,7 +101,9 @@ def prepare(ws, options):
         keep = []
         for item in data["files"]:
             kind = item["classification"]
-            if kind not in ("results", "mixed", "non_result"):
+            if item.get("classification_origin") == "external_multimodal":
+                problem("attachments", "外部 AI 建议待人工裁决：" + item["filename"])
+            elif kind not in ("results", "mixed", "non_result"):
                 problem("attachments", "附件尚未完成判读：" + item["filename"])
             local = inside(ws.project, item["path"])
             if not local.is_file() or file_digest(local) != item["sha256"]:

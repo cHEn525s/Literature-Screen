@@ -164,3 +164,16 @@ test('attachment cards display cited topics and clean AI reasons above manual ch
   assert.match(html,/data-choice="results" aria-pressed="true"/);
   assert.match(html,/data-choice="non_result" aria-pressed="false"/);
 });
+
+test('external attachment suggestions show a definite decision, reason and located evidence before manual review', async () => {
+  const {inventoryRow} = await import('../../src/literature_screen/ui/supplement_reader.js');
+  for (const [kind, expected] of [['mixed','保留'], ['non_result','跳过']]) {
+    const suggestion = {classification:kind, classification_origin:'external_multimodal',
+      classification_evidence:'根据附件内容判断。', external_evidence:[{location:'Table S1',pdf_page:2,quote:'Arm B < 15%'}]};
+    const html = inventoryRow({...suggestion, reviews:[suggestion], filename:'material.pdf', sha256:'x'},false);
+    assert.ok(html.includes('外部 AI 建议'+expected));
+    assert.match(html,/根据附件内容判断。/);
+    assert.match(html,/第 2 页 · Table S1[^]*Arm B &lt; 15%/);
+    assert.doesNotMatch(html,/AI 判读待核|aria-pressed="true"/);
+  }
+});

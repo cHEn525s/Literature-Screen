@@ -79,8 +79,8 @@ def test_action_categories_partition_records_and_keep_search_separate(queue):
 
     expected = {
         "missing_body": ["r0"], "manual_pending": ["r1"], "include": ["r2"], "exclude": ["r3"],
-        "external": ["r4"], "ready_to_decide": ["r5","r11","r12"], "retry_ai": ["r6","r7"],
-        "needs_ai": ["r8"], "manual_body": ["r9"], "confirm_body": ["r10"],
+        "external": ["r4","r10"], "ready_to_decide": ["r5","r11","r12"], "retry_ai": ["r6","r7"],
+        "needs_ai": ["r8"], "manual_body": ["r9"], "confirm_body": [],
     }
     response = fetch("filter=all")
     counts = response["counts"]

@@ -4,7 +4,7 @@ import {esc, fmt} from './project_ui.js';
 const PAGE = 50, HEIGHT = 84;
 const groups = [
   ['all', '全部', []],
-  ['prepare', '正文与初筛', [['missing_body','缺正文'], ['confirm_body','待确认正文'], ['external','待外部判读'],
+  ['prepare', '正文与初筛', [['missing_body','缺正文'], ['external','待外部判读'],
     ['needs_ai','待 AI 初筛'], ['retry_ai','AI 需重跑'], ['manual_body','人工全文审核']]],
   ['review', '待人工裁决', [['ready_to_decide','有 AI 建议'], ['manual_pending','人工待核'], ['suggest_include','建议纳入'],
     ['suggest_exclude','建议排除'], ['suggest_pending','建议待核']]],
@@ -17,7 +17,7 @@ function badge(row) {
   }
   return {
     include:['ok','已纳入'], exclude:['danger','已排除'], manual_pending:['warn','人工待核'],
-    missing_body:['warn','缺正文'], confirm_body:['warn','待确认正文'], external:['warn','待外部判读'],
+    missing_body:['warn','缺正文'], external:['warn','待外部判读'],
     needs_ai:['neutral','待 AI 初筛'], retry_ai:['warn','AI 需重跑'], manual_body:['neutral','人工全文审核']
   }[row.category] || ['neutral','待处理'];
 }

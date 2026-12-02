@@ -30,7 +30,10 @@ class ScreeningFixture(FixtureProvider):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert request["model"] == "本地验收模型"
         self.server.calls += 1
-        self.reply(200, sample.completion(request))
+        bad = self.server.fail_next > 0
+        if bad:
+            self.server.fail_next -= 1
+        self.reply(200, sample.completion(request, bad=bad))
 
 
 class ReviewWindow(Window):
@@ -222,10 +225,36 @@ def synthetic(ui, ws, temp, provider):
     return result
 
 
+def retry_queue(ui, ws, provider):
+    ui.click("[data-view=screen]")
+    option = "#aiScope option[value=retry_ai]"
+    chip = "#queueChips [data-filter=retry_ai] .queue-chip-count"
+    ui.wait(f"document.querySelector('{chip}')?.textContent === '0'")
+    ui.click("#aiBatchBtn")
+    ui.wait(f"document.querySelector('{option}')?.disabled")
+    provider.fail_next = 2
+    ui.enter("#aiLimit", "2")
+    ui.enter("#aiBudget", "2")
+    ui.click("#dialogConfirm")
+    ui.wait(f"document.querySelector('{chip}')?.textContent === '2'")
+    ui.click("#aiBatchBtn")
+    ui.wait(f"document.querySelector('{option}')?.textContent.includes('2 篇')")
+    ui.enter("#aiScope", "retry_ai")
+    ui.wait("document.querySelector('#aiLimit')?.value === '2' && document.querySelector('#dialogConfirm')?.textContent === '开始重跑'")
+    ui.enter("#aiBudget", "2")
+    ui.click("#dialogConfirm")
+    ui.wait(f"document.querySelector('{chip}')?.textContent === '0'")
+    job = read(ws.project / "screening/ai-run.json")
+    assert job["success"] == job["target"] == 2 and provider.calls == 4
+    assert not ui.js("window.m2Errors")
+    return {"renderer": ui.window.gui.renderer, "model_requests": provider.calls, "retried": job["success"]}
+
+
 def run(args, temp):
     errors=[]
     with ThreadingHTTPServer(("127.0.0.1",0),ScreeningFixture) as provider:
         provider.calls=0
+        provider.fail_next=0
         server = threading.Thread(target=provider.serve_forever,daemon=True)
         server.start()
         desk = DesktopWorkspace(temp/"profile/pointer.json")
@@ -240,15 +269,19 @@ def run(args, temp):
             reg=ProjectRegistry(desk.root)
             ws=reg.workspace(reg.create("里程碑3裁决演示","multi-rct-v1")["project_id"])
             sample.populate(ws,ws.directory("inputs/演示原件"))
-            row = ws.review.base("demo-4")
-            encoding = sample.make_pdf(temp/"encoding.pdf",row["title"],row["doi"],"Proportion was /H1234 12.")
-            litdesk_importer.import_pdfs(ws,[encoding],"demo-4")
+            if args.phase == "synthetic":
+                row = ws.review.base("demo-4")
+                encoding = sample.make_pdf(temp/"encoding.pdf",row["title"],row["doi"],"Proportion was /H1234 12.")
+                litdesk_importer.import_pdfs(ws,[encoding],"demo-4")
         start = webview.start
         def observe():
             window=webview.windows[0]
             try:
                 ui=ReviewWindow(window,args.output)
-                result=actual(ui,ws) if args.phase=="actual" else synthetic(ui,ws,temp,provider)
+                if args.phase == "retry-queue":
+                    result = retry_queue(ui, ws, provider)
+                else:
+                    result=actual(ui,ws) if args.phase=="actual" else synthetic(ui,ws,temp,provider)
                 write(args.output/(args.phase+".json"),result,immutable=False)
             except Exception as exc:
                 errors.append(exc)
@@ -275,7 +308,7 @@ def main():
     parser.add_argument("workspace",type=Path)
     parser.add_argument("project")
     parser.add_argument("output",type=Path)
-    parser.add_argument("--phase",choices=("actual","synthetic"))
+    parser.add_argument("--phase",choices=("actual","synthetic","retry-queue"))
     args=parser.parse_args()
     args.workspace=args.workspace.resolve()
     args.output=args.output.resolve()
@@ -284,7 +317,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="LS-m3-") as temp:
             run(args,Path(temp))
     else:
-        for phase in ("actual","synthetic"):
+        for phase in ("actual","synthetic","retry-queue"):
             subprocess.run([sys.executable,__file__,str(args.workspace),args.project,str(args.output),"--phase",phase],
                            check=True,timeout=220)
         frames=[]

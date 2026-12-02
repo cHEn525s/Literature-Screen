@@ -71,9 +71,11 @@ class NativeBridge:
         result = self._local_window().create_file_dialog(webview.FileDialog.FOLDER)
         return str(result[0]) if result else None
 
-    def pick_files(self, multiple=True):
+    def pick_files(self, multiple=True, kind=""):
         import webview
-        result = self._local_window().create_file_dialog(webview.FileDialog.OPEN, allow_multiple=multiple is True)
+        file_types = ("PDF 文件 (*.pdf)",) if kind == "pdf" else ()
+        result = self._local_window().create_file_dialog(webview.FileDialog.OPEN, allow_multiple=multiple is True,
+                                                         file_types=file_types)
         return [str(path) for path in result or ()]
 
     def open_external_file(self, path):
@@ -85,9 +87,9 @@ class NativeBridge:
         os.startfile(file)
         return True
 
-    def pick_external_review_export(self):
+    def pick_external_review_export(self, material="body"):
         import webview
-        chosen = self._local_window().create_file_dialog(webview.FileDialog.SAVE, save_filename="外部AI批量判读.zip")
+        chosen = self._local_window().create_file_dialog(webview.FileDialog.SAVE, save_filename=("补充材料外部AI判读.zip" if material == "supplement" else "外部AI批量判读.zip"))
         if not chosen:
             return None
         dest = Path(chosen if isinstance(chosen, str) else chosen[0])

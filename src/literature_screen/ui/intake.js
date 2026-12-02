@@ -1,18 +1,38 @@
 import {el, native, saveExport, toast} from './client.js';
-import {dropArea, esc, fmt, modal, on} from './project_ui.js';
+import {closeModal, dropArea, esc, fmt, modal, on} from './project_ui.js';
 import {bindHealth, bodyDetails, bodyNotices, handleHealth} from './body_health.js';
 
 const labels = {ready:['ok','已就绪'], missing:['warn','待补正文'], anomaly:['danger','正文异常'], unobtainable:['neutral','无法取得']};
-export function pdfResult(result) {
-  const missed = result.files.filter(r => r.status === 'unmatched');
-  const received = result.files.length - missed.length;
-  if (missed.length) {
-    modal('PDF 匹配结果', `<p>已归入 ${received} 份，${missed.length} 份待匹配。</p>${missed.map(r =>
-      `<div class="diff-item"><strong>${esc(r.name)}</strong><p>${esc(r.reason)}</p></div>`).join('')}`);
-  } else {
-    const anomaly = result.files.filter(r => r.status === 'anomaly').length;
-    toast(`已归入 ${received} 份 PDF，${received-anomaly} 份就绪，${anomaly} 份待核。`);
-  }
+const pdfStates = {ready:'入库就绪', anomaly:'入库待核', reused:'已存在', unmatched:'未匹配',
+  conflict:'已有不同版本', error:'未导入'};
+
+export function pdfSummary(result) {
+  const counts = {};
+  for (const file of result.files) counts[file.status] = (counts[file.status] || 0) + 1;
+  return Object.entries(pdfStates).filter(([key]) => counts[key]).map(([key, label]) =>
+    `${label} ${fmt(counts[key])} 份`).join(' · ');
+}
+
+export function pdfResult(result, showDetails = false, openRecord) {
+  const attention = result.files.filter(r => !['ready', 'reused'].includes(r.status));
+  const summary = pdfSummary(result);
+  if (!showDetails && !attention.length) { toast(summary); return; }
+  const entry = r => {
+    const candidate = r.candidate_source_id;
+    const record = candidate || r.source_id;
+    return `<div class="diff-item"><strong>${esc(r.name)}</strong><div class="hint">${esc(pdfStates[r.status])}</div>
+      ${r.reason ? `<p>${esc(r.reason)}</p>` : ''}
+      ${candidate ? `<p class="hint">文件名指向 ${esc(r.candidate_title || candidate)}，请人工核对。</p>` : ''}
+      ${openRecord && record ? `<p><button class="btn btn-sm" data-pdf-record="${esc(record)}">${candidate ? '核对候选文献' : '定位文献'}</button></p>` : ''}</div>`;
+  };
+  const accepted = result.files.filter(r => ['ready', 'reused'].includes(r.status));
+  modal('PDF 导入结果', `<p>${esc(summary)}</p>${attention.map(entry).join('')}
+    ${accepted.length ? `<details><summary>已入库或已有原件 · ${fmt(accepted.length)} 份</summary>
+      ${accepted.map(entry).join('')}</details>` : ''}`);
+  for (const button of el('modalBox').querySelectorAll('[data-pdf-record]')) on(button, () => {
+    closeModal();
+    return openRecord(button.dataset.pdfRecord);
+  });
 }
 
 export async function renderIntake(ctx, state) {
@@ -37,8 +57,13 @@ export async function renderIntake(ctx, state) {
     ${stat('正文异常',s.anomaly,'错配 · 缺页 · 扫描件','danger')}${stat('待补正文',s.missing,'缺失 PDF','warn')}</div>
     <div class="import-hero"><div class="dropzone primary-dz"><div class="field-head"><strong>导入 Literature-Desk 交付包</strong><span class="pill pill-brand">推荐</span></div>
       <p>选择交付目录，自动关联题录、正文 PDF 与状态校验。</p><div><button class="btn btn-primary btn-sm" id="importLitDeskBtn">选择交付文件夹…</button></div></div>
-      <div class="dropzone" id="pdfDrop"><strong>导入清单与本地 PDF</strong><p>支持导入 Excel / DOI 清单，或批量拖入本地 PDF 自动匹配。</p>
-      <div class="project-actions"><button class="btn btn-sm" id="importXlsxBtn">导入清单</button><button class="btn btn-sm" id="dropPdfBtn">批量添加 PDF</button></div></div></div>
+      <div class="dropzone" id="pdfDrop"><strong>导入清单与本地 PDF</strong>
+      <p>${s.total ? '选择整个正文文件夹、选择多份文件，或拖入 PDF。按 DOI、PMID 或题名自动匹配。' : '先导入 Excel 或 DOI 清单，再添加对应的正文 PDF。'}</p>
+      <div class="project-actions"><button class="btn btn-sm" id="importXlsxBtn">导入清单</button>
+      <button class="btn btn-primary btn-sm" id="pdfFolderBtn">导入 PDF 文件夹…</button>
+      <button class="btn btn-sm" id="dropPdfBtn">选择 PDF 文件…</button></div>
+      <div class="project-actions" id="pdfImportFeedback" hidden><span class="hint" id="pdfImportStatus" role="status"></span>
+      <button class="btn btn-sm" id="pdfImportResult" hidden>查看结果</button></div></div></div>
     <div class="card"><div class="card-head"><div class="filter-head"><h3>待处理文献</h3><div class="filter-chips">${filters.map(([k,t]) =>
       `<button class="chip ${state.filter === k ? 'active' : ''}" data-filter="${k}">${t}</button>`).join('')}</div></div>
       <button class="btn btn-sm" id="completeManualBtn" ${s.missing ? '' : 'disabled'}>标记剩余缺件为无法取得</button></div>
@@ -84,29 +109,80 @@ export async function renderIntake(ctx, state) {
     };
   }
   on(el('importXlsxBtn'), async () => { const [path] = await native('pick_files', false); if (path) await previewList(path); });
-  async function upload(paths, row) {
-    if (paths.length && ctx.alive()) {
-      const r = row ? await ctx.call('records/'+row.source_id+'/replace-body','POST',
-        {path:paths[0], expected_pdf_sha256:row.pdf_sha256 || ''}) : await ctx.call('import/pdfs', 'POST', {paths});
-      if (ctx.alive()) { await ctx.refresh(); pdfResult(r); }
+  let picking = false;
+  let job = ctx.intakeJob() || {};
+  const pdfButtons = [el('pdfFolderBtn'), el('dropPdfBtn')];
+  const resultBtn = el('pdfImportResult');
+  const importing = () => picking || job.state === 'running' || state.pdfDropJob?.state === 'running';
+  function showJob(update = job) {
+    job = update;
+    const running = job.state === 'running';
+    el('intakeJobStatus').textContent = running && job.kind === 'litdesk' ?
+      `交接包体检 ${fmt(job.done)} / ${fmt(job.total)}` : '';
+    for (const button of pdfButtons) button.disabled = !s.total || importing();
+    const pdf = state.pdfDropJob || (job.kind === 'pdfs' ? job : {});
+    let status = '';
+    if (pdf.state === 'running') status = !pdf.total ? '正在查找文件夹中的 PDF…' :
+      pdf.done === pdf.total ? `已处理 ${fmt(pdf.total)} 份 PDF，正在保存结果…` :
+        `正在处理 PDF · ${fmt(pdf.done)} / ${fmt(pdf.total)}`;
+    if (pdf.state === 'done') status = `已处理 ${fmt(pdf.total)} 份 PDF · ${pdfSummary(pdf.result)}`;
+    if (pdf.state === 'error') status = pdf.error;
+    el('pdfImportStatus').textContent = status;
+    el('pdfImportFeedback').hidden = !status;
+    resultBtn.hidden = pdf.state !== 'done';
+    resultBtn.onclick = () => pdfResult(pdf.result, true, ctx.openScreen);
+  }
+  async function choosePdf(folder) {
+    if (importing() || !s.total) return;
+    picking = true;
+    showJob();
+    try {
+      const body = folder ? {folder_path:await native('pick_directory')} : {paths:await native('pick_files', true, 'pdf')};
+      if (!ctx.alive() || (!body.folder_path && !body.paths?.length)) return;
+      const next = await ctx.call('import/pdfs/batch', 'POST', body);
+      state.pdfDropJob = null;
+      ctx.watchJob(next);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      picking = false;
+      if (ctx.alive()) showJob();
     }
   }
-  on(el('dropPdfBtn'), async () => upload(await native('pick_files', true)));
+  pdfButtons[0].onclick = () => choosePdf(true);
+  pdfButtons[1].onclick = () => choosePdf(false);
   dropArea(el('pdfDrop'), async files => {
+    if (!s.total) throw new Error('请先导入本项目的文献清单。');
+    if (importing()) throw new Error('正文导入正在进行，请稍后再试。');
+    if (!files.some(file => /\.pdf$/i.test(file.name))) throw new Error('请拖入 PDF 文件，或点击「导入 PDF 文件夹」。');
     const results = [];
+    state.pdfDropJob = {state:'running', done:0, total:files.length};
+    showJob();
     for (const file of files) {
-      if (!/\.pdf$/i.test(file.name)) throw new Error('请拖入 PDF 文件。');
-      const r = await ctx.call('import/pdfs/drop?name=' + encodeURIComponent(file.name), 'POST', file);
-      results.push(...r.files);
+      try {
+        if (!/\.pdf$/i.test(file.name)) throw new Error('请选择 PDF 文件。');
+        const r = await ctx.call('import/pdfs/drop?name=' + encodeURIComponent(file.name), 'POST', file);
+        results.push(...r.files);
+      } catch (error) {
+        results.push({name:file.name, status:'error', reason:error.message});
+      }
+      state.pdfDropJob.done += 1;
+      if (ctx.alive()) showJob();
     }
-    if (ctx.alive()) { await ctx.refresh(); pdfResult({files:results}); }
+    state.pdfDropJob = {state:'done', total:files.length, result:{files:results}};
+    if (ctx.alive()) { state.offset = 0; showJob(); await ctx.refresh(); }
   });
   async function replace(r) {
-    const paths = await native('pick_files', false);
+    const paths = await native('pick_files', false, 'pdf');
     if (!paths.length || !ctx.alive()) return;
+    const upload = async () => {
+      const result = await ctx.call('records/'+r.source_id+'/replace-body','POST',
+        {path:paths[0], expected_pdf_sha256:r.pdf_sha256 || ''});
+      if (ctx.alive()) { await ctx.refresh(); pdfResult(result); }
+    };
     if (r.pdf_sha256) modal('替换当前正文', `<p>重新体检 #${esc(r.number)} 的新正文，旧版 AI 判断将标记为待复核。</p>`,
-      '确认替换', () => upload(paths,r));
-    else await upload(paths,r);
+      '确认替换', upload);
+    else await upload();
   }
   for (const [index, node] of Array.from(document.querySelectorAll('[data-intake-record]')).entries()) {
     const row = data.rows[index];
@@ -139,4 +215,5 @@ export async function renderIntake(ctx, state) {
       const r = await ctx.call('intake/manual-complete','POST',{confirmed:true});
       state.offset = 0; await ctx.refresh(); toast('已标记 ' + r.changed + ' 篇');
     }));
+  return showJob;
 }

@@ -81,7 +81,7 @@ def dossier(ws, sid):
         except (KeyError,ValueError):
             data["channels"]["publisher"] = {"state":"unchecked","detail":"文章身份已变化，请重新核验出版社证据"}
     for f in data["files"]:
-        if f.get("classification_origin") == "automatic" and f.get("rules_sha256") != ws.info()["rules_sha256"]:
+        if f.get("classification_origin") in ("automatic", "external_multimodal") and f.get("rules_sha256") != ws.info()["rules_sha256"]:
             f.update(classification="pending", status="pending_review", status_label="规则已变更，待重新判读")
     return data
 

@@ -492,10 +492,10 @@ def test_external_review_batch_round_trip(review, tmp_path):
             row.update(body_status="anomaly", anomaly_reason=cases[row["source_id"]])
     write(ws.index_path, index, immutable=False)
 
-    assert {r["source_id"] for r in call("records?filter=external")["rows"]} == {"demo-1", "demo-2"}
+    assert {r["source_id"] for r in call("records?filter=external")["rows"]} == {"demo-1", "demo-2", "demo-3", "demo-4"}
     package = tmp_path / "batch.zip"
     exported = call("external-review/export", "POST", {"path":str(package)})
-    assert exported["total"] == exported["with_pdf"] == 2
+    assert exported["total"] == exported["with_pdf"] == 4
     with pytest.raises(ValueError, match="已存在"):
         call("external-review/export", "POST", {"path":str(package)})
     with zipfile.ZipFile(package) as archive:
@@ -507,6 +507,8 @@ def test_external_review_batch_round_trip(review, tmp_path):
         entries = {e["source_id"]:e for e in manifest["records"]}
         assert archive.read(entries["demo-1"]["pdf_file"]) == scanned.read_bytes()
         assert entries["demo-1"]["pdf_page_count"] == 3
+        assert entries["demo-4"]["issue_codes"] == [body_health.FONT]
+        assert "own_doi_conflict" in entries["demo-3"]["issue_codes"]
         assert len(response["results"]) == 1
     subset = call("external-review/export", "POST", {"path":str(tmp_path/"subset.zip"), "range_expr":"2"})
     assert subset["total"] == subset["with_pdf"] == 1
@@ -514,7 +516,10 @@ def test_external_review_batch_round_trip(review, tmp_path):
 
     by_id = {r["source_id"]:r for r in response["results"]}
     for result in by_id.values():
-        result.update(document_match="matched", summary="模拟外部 AI 根据页面给出的审阅建议。")
+        title = entries[result["source_id"]]["title"]
+        result["document_judgment"] = {"explanation": "实际文件题名为 " + title,
+                                       "evidence": [{"pdf_page": 1, "quote": title}]}
+        result.update(document_match="matched", recommendation="exclude", summary="模拟外部 AI 根据页面给出的审阅建议。")
         for check in result["rules"]:
             check["explanation"] = "需要更多材料复核。"
     evidence = {check["rule_id"]:check for check in by_id["demo-1"]["rules"]}
@@ -530,7 +535,7 @@ def test_external_review_batch_round_trip(review, tmp_path):
     report = call("external-review/import", "POST", {"path":str(path)})
     assert report["imported"] == 1 and report["first_source_id"] == "demo-1"
     assert report["errors"][0]["source_id"] == "demo-2" and "页码" in report["errors"][0]["reason"]
-    assert [row["source_id"] for row in call("records?filter=external")["rows"]] == ["demo-2"]
+    assert [row["source_id"] for row in call("records?filter=external")["rows"]] == ["demo-2", "demo-3", "demo-4"]
     detail = call("records/demo-1")
     assert detail["ai_meta"]["origin"] == "external_multimodal"
     assert detail["record"]["ai_status"] == "exclude" and detail["current"]["state"] == "unreviewed"
@@ -547,13 +552,27 @@ def test_external_review_batch_round_trip(review, tmp_path):
         assert "quote_y" in image.info
 
     second_check["evidence"][0]["pdf_page"] = 2
-    by_id["demo-2"]["document_match"] = "mismatch"
+    by_id["demo-2"].update(document_match="mismatch", recommendation="pending")
     path.write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
     report = call("external-review/import", "POST", {"path":str(path)})
     assert (report["imported"], report["unchanged"], report["errors"]) == (1, 1, [])
     other = call("records/demo-2")
-    assert other["record"]["ai_status"] == "pending" and not other["ai"]["evidence"]
+    assert other["record"]["ai_status"] == "pending" and other["ai"]["document_match"] == "mismatch"
+    assert [q["rule_id"] for q in other["ai"]["evidence"]] == ["正文核对"]
+    assert other["ai"]["evidence"][0]["source_verified"]
+    assert {r["source_id"] for r in call("records?filter=ready_to_decide")["rows"]} >= {"demo-1", "demo-2"}
+    for sid in ("demo-3", "demo-4"):
+        item = deepcopy(by_id["demo-1"])
+        item.update(source_id=sid)
+        item["document_judgment"]["evidence"] = []
+        path.write_text(json.dumps({**response, "results": [item]}), "utf-8")
+        assert "原文引文" in call("external-review/import", "POST", {"path":str(path)})["errors"][0]["reason"]
+        item["document_judgment"]["evidence"] = [{"pdf_page": 1, "quote": entries[sid]["title"]}]
+        path.write_text(json.dumps({**response, "results": [item]}), "utf-8")
+        assert call("external-review/import", "POST", {"path":str(path)})["imported"] == 1
     assert not call("records?filter=external")["rows"]
+    assert len(call("records?filter=ready_to_decide")["rows"]) == 4
+    path.write_text(json.dumps(response), "utf-8")
     replace_body(call, "demo-1", source)
     report = call("external-review/import", "POST", {"path":str(path)})
     assert "正文已更换" in report["errors"][0]["reason"]

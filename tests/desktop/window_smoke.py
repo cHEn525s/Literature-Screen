@@ -124,6 +124,7 @@ def exercise(window, phase, profile, output, provider):
         assert js("document.getElementById('modalBackdrop').classList.contains('hidden')")
         assert js("document.getElementById('apiKeyInp').value === ''")
         assert js("document.getElementById('defaultCapInp').value === '12.5'")
+        assert js("document.getElementById('concurrencyInp').value === '500'")
         return
 
     ready("document.getElementById('modalTitle')?.textContent.includes('1/3')")
@@ -171,6 +172,11 @@ def exercise(window, phase, profile, output, provider):
     change("defaultCapInp", "12.5")
     settings = profile.parent / "演示工作区" / "settings.json"
     until(lambda: json.loads(settings.read_bytes())["budget_cny"] == 12.5, "settings not persisted")
+    assert js("document.getElementById('concurrencyInp').max === '500'")
+    change("concurrencyInp", "500")
+    until(lambda: json.loads(settings.read_bytes())["request_concurrency"] == 500, "concurrency not persisted")
+    change("concurrencyInp", "501")
+    assert js("document.getElementById('concurrencyInp').value === '500'")
     js("document.dispatchEvent(new KeyboardEvent('keydown', {key:'F5',bubbles:true}))")
     ready("document.getElementById('modelCombo')?.value === 'fixture/manual' && document.getElementById('apiState').textContent === '尚未测试'")
     assert not js("document.documentElement.innerHTML.includes('local-smoke-only')")

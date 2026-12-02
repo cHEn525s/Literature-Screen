@@ -102,6 +102,8 @@ class ReviewStore:
         if ai:
             value.update(ai_status=ai["ai_status"], ai_rules_sha256=ai["rules_sha256"], ai_pdf_sha256=ai["pdf_sha256"],
                          ai_source=ai.get("origin", ""), ai_failure_kind=ai.get("failure_kind", ""))
+        if ai and "reviewed_issues" in ai:
+            value["external_reviewed_issues"] = ai["reviewed_issues"]
         if value.get("ai_status", "unscreened") != "unscreened":
             value["ai_needs_review"] = (value.get("ai_rules_sha256") != rules_sha or
                                         value.get("ai_pdf_sha256") != value.get("pdf_sha256"))

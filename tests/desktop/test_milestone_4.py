@@ -154,7 +154,7 @@ def test_unknown_charge_stays_reserved_and_next_file_runs(project, monkeypatch):
         assert db.execute("select cost from requests where status='usage_unknown'").fetchone() == (None,)
 
 
-@pytest.mark.parametrize("concurrency", [1, 2])
+@pytest.mark.parametrize("concurrency", [1, 2, 500])
 def test_body_and_attachment_share_slots_without_sharing_progress_or_budget(project, tmp_path, concurrency):
     ws, api, call, _ = project
     api.dispatch("PUT", "settings", {"request_concurrency": concurrency})
@@ -183,6 +183,7 @@ def test_body_and_attachment_share_slots_without_sharing_progress_or_budget(proj
     try:
         assert body_sending.wait(7)
         supp_job = call("supplements/classify/start", "POST", {"max_files":1, "budget_cny":2})
+        assert body_job["concurrency"] == supp_job["concurrency"] == concurrency
         assert not call("ai/status").get("blocking_supplement")
         if concurrency == 1:
             assert not attachment_sending.wait(.25)

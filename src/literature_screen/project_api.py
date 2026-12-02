@@ -135,32 +135,62 @@ class ProjectAPI:
                 raise ValueError("正文已变化，请刷新后再替换。")
             return intake.import_pdfs(ws, [path], sid)
 
-    def run_import(self, ws, folder, manifest):
+    def run_import(self, ws, kind, receive, total=0):
         with ws.lock:
             if ws.busy or ws.ai_running or ws.supp_running or not ws.project.is_dir():
                 raise ValueError("项目任务正在运行或项目已关闭。")
             ws.busy = True
-            job = {"id": uuid.uuid4().hex, "state": "running", "done": 0, "total": 0}
+            job = {"id": uuid.uuid4().hex, "kind": kind, "state": "running", "done": 0, "total": total}
+            previous = self.jobs.get(ws.project)
             self.jobs[ws.project] = job
+            accepted = dict(job)
+
         def progress(done, total):
             with ws.lock:
                 job.update(done=done, total=total)
+
         def work():
+            finished = {"state": "error", "error": "正文导入中断，请重新选择文件后重试。"}
             try:
-                result = intake.import_pack(ws, folder, manifest, progress)
-                with ws.lock:
-                    job.update(state="done", result=result, done=result["added"] + result["updated"] + result["reused"])
-            except (ValueError, OSError) as exc:
-                with ws.lock:
-                    job.update(state="error", error=str(exc) if isinstance(exc, ValueError) else "无法读取交接包或写入项目。")
+                result = receive(progress)
+                finished = {"state": "done", "result": result, "done": job["total"]}
+            except ValueError as exc:
+                finished["error"] = str(exc)
+            except OSError:
+                finished["error"] = "无法读取选中的材料或写入项目。"
             except Exception:
-                with ws.lock:
-                    job.update(state="error", error="体检任务中断，请重新导入；已验证的正文可复用。")
+                pass  # Publish the terminal state even if a worker could not finish.
             finally:
                 with ws.lock:
+                    job.update(finished)
                     ws.busy = False
-        threading.Thread(target=work, daemon=True, name="desktop-intake").start()
-        return dict(job)
+
+        try:
+            threading.Thread(target=work, daemon=True, name="desktop-intake").start()
+        except RuntimeError:
+            with ws.lock:
+                if previous is None:
+                    self.jobs.pop(ws.project, None)
+                else:
+                    self.jobs[ws.project] = previous
+                ws.busy = False
+            raise ValueError("无法启动后台导入，请重试。") from None
+        return accepted
+
+    def run_pdf_import(self, ws, body):
+        folder = body.get("folder_path")
+        paths = body.get("paths")
+        valid_paths = isinstance(paths, list) and paths and all(isinstance(p, str) and p.strip() for p in paths)
+        if folder is not None:
+            if paths is not None or not isinstance(folder, str) or not folder.strip():
+                raise ValueError("请只选择一个 PDF 文件夹。")
+        elif not valid_paths:
+            raise ValueError("请选择 PDF 文件或文件夹。")
+
+        def receive(progress):
+            return intake.import_pdfs(ws, intake.pdf_folder_paths(folder) if folder else paths, progress=progress)
+
+        return self.run_import(ws, "pdfs", receive, len(paths) if valid_paths else 0)
 
     def events(self):
         reg = self.registry()
@@ -262,6 +292,15 @@ class ProjectAPI:
             if method != "POST":
                 raise LookupError
             action = sub.removeprefix("supplements/")
+            if action in ("external-review/export", "external-review/import"):
+                from . import supplement_external
+                path = body.get("path")
+                if not isinstance(path, str) or not Path(path).is_absolute():
+                    raise ValueError("请选择本机文件。")
+                with exclusive(ws), ws.lock:
+                    if action.endswith("/export"):
+                        return supplement_external.export(ws, Path(path), body)
+                    return supplement_external.import_results(ws, Path(path))
             if action in ("handoff/preview", "handoff/import"):
                 from .supplement_handoff import transact
                 with exclusive(ws):
@@ -378,7 +417,10 @@ class ProjectAPI:
             folder = Path(body["folder_path"])
             if body.get("preview"):
                 return intake.preview_pack(folder)
-            return self.run_import(ws, folder, body.get("manifest_sha256"))
+            return self.run_import(ws, "litdesk", lambda progress: intake.import_pack(
+                ws, folder, body.get("manifest_sha256"), progress))
+        if method == "POST" and sub == "import/pdfs/batch":
+            return self.run_pdf_import(ws, body)
         if sub == "rules" and method == "PUT":
             return rules.apply_preview(ws, body.get("preview_id"), body.get("confirmed"))
         if method != "POST":

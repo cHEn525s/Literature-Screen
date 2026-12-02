@@ -189,8 +189,10 @@ def test_compact_screening_keeps_locatable_red_and_uncertain_evidence(review, ex
 def test_two_body_requests_and_pause_without_sending_a_third(review):
     ws, call, calls, behavior = review
     assert call("settings")["request_concurrency"] == 1
-    assert call("settings", "PUT", {"request_concurrency": 2})["settings"]["request_concurrency"] == 2
-    for invalid in (0, 2.5, 9):
+    for limit in (9, 500, 2):
+        call("settings", "PUT", {"request_concurrency": limit})
+        assert call("settings")["request_concurrency"] == limit
+    for invalid in (0, 2.5, 501):
         with pytest.raises(ValueError):
             call("settings", "PUT", {"request_concurrency": invalid})
 
@@ -258,6 +260,42 @@ def test_dismiss_failed_retry_keeps_history_and_allows_new_batch(review):
     assert call("records/demo-2")["record"]["ai_status"] != "unscreened"
     start(call, source_ids=["demo-1"], max_records=1)
     assert done(call)["success"] == 1
+
+
+def test_retry_ai_scope_uses_current_queue_across_runs(review, tmp_path):
+    ws, call, calls, behavior = review
+    behavior.append("timeout")
+    start(call, max_records=1)
+    failed = done(call)
+    assert failed["retryable_failed_ids"] == ["demo-1"] and failed["unknown_micro_cny"] > 0
+    start(call, scope="selected", source_ids=["demo-2", "demo-3"])
+    latest = done(call)
+    assert latest["success"] == 2 and latest["retryable_failed_ids"] == []
+    event = call("records/demo-3/decision", "POST", {"state": "include", "note": "Keep the manual decision"})
+    row = ws.review.base("demo-2")
+    replacement = sample.make_pdf(tmp_path / "updated.pdf", row["title"], row["doi"], "Revised full text.")
+    call("records/demo-2/replace-body", "POST", {"path": str(replacement)})
+    assert [row["source_id"] for row in call("records?filter=retry_ai")["rows"]] == ["demo-1", "demo-2"]
+
+    with pytest.raises(ValueError, match="当前队列"):
+        start(call, scope="retry_ai", source_ids=["demo-4"])
+    start(call, scope="retry_ai", budget_cny="0.000001")
+    assert done(call)["reason"] == "budget_limit" and len(calls) == 3
+
+    limited = start(call, scope="retry_ai", max_records=1)
+    assert limited["target"] == 1 and done(call)["success"] == 1
+    assert [row["source_id"] for row in call("records?filter=retry_ai")["rows"]] == ["demo-2"]
+    rerun = start(call, scope="retry_ai")
+    assert rerun["target"] == 1 and done(call)["success"] == 1 and len(calls) == 5
+    snapshot = read(ws.project / "screening/runs" / rerun["id"] / "snapshot.json")
+    assert snapshot["records"] == [{"source_id": "demo-2", "pdf_sha256": file_digest(replacement)}]
+    assert call("records/demo-3")["history"][0] == event
+    assert call("records/demo-4")["record"]["ai_status"] == "unscreened"
+    with closing(sqlite3.connect(ws.project / "ledger.sqlite3")) as db:
+        assert db.execute("SELECT status, cost FROM requests WHERE run_id=?", (failed["id"],)).fetchone() == (
+            "usage_unknown", None)
+    with pytest.raises(ValueError, match="没有可重跑"):
+        start(call, scope="retry_ai")
 
 
 def test_pausing_attachment_detection_releases_ai_batch(review, monkeypatch):

@@ -1,6 +1,6 @@
 import {api, el, toast} from './client.js';
 import {esc, fmt, manage, modal, on} from './project_ui.js';
-import {pdfResult, renderIntake} from './intake.js';
+import {pdfResult, pdfSummary, renderIntake} from './intake.js';
 import {renderRules} from './rules.js';
 import {renderScreen} from './screening.js';
 import {renderSupplements} from './supplements.js';
@@ -69,6 +69,7 @@ export class ProjectViews {
   async show(view, screenTarget) {
     this.screenCleanup?.();
     this.screenCleanup = null;
+    this.intakeUpdate = null;
     this.suppUpdate = null;
     const version = ++this.version;
     this.view = view;
@@ -94,7 +95,11 @@ export class ProjectViews {
       refresh:() => this.show(this.view),
       refreshProjects:async () => this.projectsChanged(await api('projects')),
       openScreen:(sid, page = 1) => this.show('screen', {sid, page}),
-      watchJob:job => this.jobs.set(pid,job.id + ':running')
+      intakeJob:() => this.jobs.get(pid),
+      watchJob:job => {
+        if (this.jobs.get(pid)?.id !== job.id) this.jobs.set(pid, job);
+        if (this.pid === pid) this.intakeUpdate?.(this.jobs.get(pid));
+      }
     };
     ctx.title(({screen:'筛查与裁决台',intake:'文献库与入库',supplements:'补充材料中心',delivery:'交付与导出',rules:'项目规则'})[view],'','');
     if (!pid) {
@@ -113,7 +118,13 @@ export class ProjectViews {
         if (ctx.alive()) this.suppUpdate = refresh;
       }
       else if (view === 'rules') await renderRules(ctx);
-      else await renderIntake(ctx,this.state);
+      else {
+        const update = await renderIntake(ctx, this.state);
+        if (ctx.alive()) {
+          this.intakeUpdate = update;
+          update(ctx.intakeJob());
+        }
+      }
     } catch (error) {
       if (ctx.alive()) {
         ctx.content(`<div class="card"><div class="card-body">${esc(error.message)}<div><button class="btn btn-sm" id="retryView">重新加载</button></div></div></div>`);
@@ -177,24 +188,30 @@ export class ProjectViews {
   async poll() {
     if (!this.pid || this.polling) return;
     this.polling = true;
+    const pid = this.pid, previousJob = this.jobs.get(pid);
     try {
       const data = await api('app/events');
-      if (this.pid !== data.project_id) return;
-      const job = data.job;
-      if (el('intakeJobStatus')) el('intakeJobStatus').textContent =
-        job.state === 'running' ? `正文体检 ${fmt(job.done)} / ${fmt(job.total)}` : '';
+      if (this.pid !== pid || pid !== data.project_id) return;
+      const job = data.job || {};
+      if (this.jobs.get(pid) === previousJob) {
+        this.jobs.set(pid, job);
+        this.intakeUpdate?.(job);
+        if (job.id && (previousJob?.id !== job.id || previousJob.state !== job.state)) {
+          if (job.state === 'done') {
+            if (job.kind === 'pdfs') {
+              toast(pdfSummary(job.result));
+              this.state.offset = 0;
+            } else toast(`入库完成：新增 ${fmt(job.result.added)} 条，复用 ${fmt(job.result.reused)} 条。`);
+            if (this.view === 'intake') await this.show('intake');
+          } else if (job.state === 'error') toast(job.error);
+        }
+      }
+      if (this.pid !== pid) return;
       const sj = data.supplement_job || {};
       const stamp = JSON.stringify([this.pid, data.supplement_revision, sj.id, sj.state, sj.done, sj.verification]);
       if (this.suppStamp !== stamp) {
         this.suppStamp = stamp;
         await this.suppUpdate?.();
-      }
-      if (job.id && this.jobs.get(this.pid) !== job.id + ':' + job.state) {
-        this.jobs.set(this.pid,job.id + ':' + job.state);
-        if (job.state === 'done') {
-          toast(`入库完成：新增 ${fmt(job.result.added)} 条，复用 ${fmt(job.result.reused)} 条。`);
-          if (this.view === 'intake') await this.show('intake');
-        } else if (job.state === 'error') toast(job.error);
       }
       const ids = new Set(data.captures.map(e => e.id));
       for (const [id,node] of this.captures) if (!ids.has(id)) { node.remove(); this.captures.delete(id); }

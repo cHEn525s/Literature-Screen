@@ -1,7 +1,7 @@
 """Read-only, versioned projection for paging the desktop adjudication queue."""
 import threading
 
-from .external_review import UNREADABLE_TEXT
+from .external_review import current_external_result
 
 PREPARATION = ("missing_body", "confirm_body", "external", "needs_ai", "retry_ai", "manual_body")
 RECOMMENDATIONS = {"include": "suggest_include", "exclude": "suggest_exclude", "pending": "suggest_pending"}
@@ -26,10 +26,8 @@ def category(record):
     model_status = record.get("ai_status")
     stale = record.get("ai_needs_review")
     has_recommendation = model_status in RECOMMENDATIONS and not stale
-    if has_recommendation and record.get("ai_source") == "external_multimodal":
-        issues.difference_update(UNREADABLE_TEXT)
-    if issues:
-        return "confirm_body"
+    if current_external_result(record):
+        return "manual_pending" if decision == "pending" else "ready_to_decide"
     if decision == "pending":
         return "manual_pending"
     if record.get("body_manual"):

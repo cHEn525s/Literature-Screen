@@ -298,42 +298,203 @@ def import_list(ws, token):
     return merge_rows(ws, rows, token, {"kind": "list", **receipt})
 
 
-def import_pdfs(ws, paths, source_id=None):
+def pdf_folder_paths(folder):
+    root = Path(folder).resolve()
+    if not root.is_dir():
+        raise ValueError("请选择存在的 PDF 文件夹。")
+
+    def unreadable(error):
+        raise ValueError("无法读取文件夹或其子目录，请检查访问权限。") from error
+
+    paths = []
+    for directory, subdirs, names in os.walk(root, onerror=unreadable):
+        parent = Path(directory)
+        subdirs[:] = [name for name in subdirs if (parent / name).resolve() == parent / name]
+        paths.extend(parent / name for name in names if Path(name).suffix.lower() == ".pdf"
+                     and (parent / name).resolve().is_relative_to(root))
+    if not paths:
+        raise ValueError("所选文件夹及其子目录中没有 PDF。")
+    return sorted(paths, key=lambda path: (str(path).casefold(), str(path)))
+
+
+def reuse_pdf(project, row, path, sha):
+    check_id = row.get("check_id") or ""
+    if not HEX.fullmatch(check_id) or not (project / "screening/checks" / (check_id + ".json")).is_file():
+        return None
+    put_object(path, project / "library/objects", sha)
+    return {"name": path.name, "source_id": row["source_id"], "status": "reused", "reason": "已入库同一 PDF 原件。"}
+
+
+def pdf_identifier_matches(rows, facts):
+    dois, pmids = set(facts.get("own_dois", [])), set(facts.get("own_pmids", []))
+    if not dois and not pmids:
+        return []
+    return [row for row in rows if row.get("doi") in dois or row.get("pmid") in pmids]
+
+
+def recover_pdf_match(path, facts, rows, cfg):
+    recovered = pdf_identity.first_page_identity(path, cfg)
+    if not recovered:
+        return None, facts
+    candidates = pdf_identifier_matches(rows, recovered)
+    if len(candidates) != 1:
+        return None, facts
+    row = candidates[0]
+    for field, key in (("doi", "own_dois"), ("pmid", "own_pmids")):
+        expected = row.get(field)
+        if expected and any(ids and expected not in ids for ids in (facts.get(key), recovered.get(key))):
+            return None, facts
+    if pdf_identity.title_score(row["title"], recovered["frontmatter_text"]) < cfg["strong_title_score"]:
+        return None, facts
+    if file_digest(path) != facts["file_sha256"]:
+        raise ValueError("PDF changed during identity extraction")
+    combined = {**facts, "frontmatter_text": recovered["frontmatter_text"], "frontmatter_origin": "pdfium_first_page"}
+    for key in ("own_dois", "own_pmids"):
+        combined[key] = sorted(set(facts.get(key, [])) | set(recovered[key]))
+    combined["own_doi_evidence"] = facts.get("own_doi_evidence", []) + recovered["own_doi_evidence"]
+    return row, combined
+
+
+def pdf_filename_hint(path, rows):
+    key = re.sub(r"^\d+[-_ ]+", "", path.stem).casefold()
+    doi = key.replace("_", "/", 1) if re.match(r"10\.\d{4,9}_", key) else ""
+    candidates = [row for row in rows if row["source_id"].casefold() == key or doi and doi == row.get("doi")]
+    if len(candidates) == 1:
+        row = candidates[0]
+        return {"candidate_source_id": row["source_id"], "candidate_title": row["title"]}
+    return {}
+
+
+def import_pdfs(ws, paths, source_id=None, *, progress=None):
     if not paths or (source_id and len(paths) != 1):
         raise ValueError("为单篇补传时请选择一份 PDF。")
     index = ws.index()
     known = {r["source_id"]: r for r in index["records"]}
     if source_id and source_id not in known:
         raise ValueError("来源记录不存在。")
+    if not known:
+        raise ValueError("当前项目没有题录，请先导入文献清单。")
     cfg = pdf_identity.config(RESOURCES)
-    results = []
-    for file in paths:
-        path = Path(file)
-        if path.suffix.lower() != ".pdf" or not path.is_file():
-            raise ValueError("请选择存在的本地 PDF。")
-        facts = pdf_identity.inspect_pdf(path, cfg)
+    titles = {sid: pdf_identity.title_text(row["title"]) for sid, row in known.items()} if not source_id else {}
+    paths = [Path(file) for file in paths]
+    completed = 0
+    results = [None] * len(paths)
+    pending = {}
+    inspected = {}
+    bound = {}
+    for row in known.values():
+        if row["pdf_sha256"]:
+            bound.setdefault(row["pdf_sha256"], []).append(row)
+
+    def advance():
+        nonlocal completed
+        completed += 1
+        if progress:
+            progress(completed, len(paths))
+
+    def failed(path, error):
+        if isinstance(error, OSError):
+            reason = "无法读取 PDF 或写入项目，请检查文件和工作区权限。"
+        else:
+            reason = {"PDF changed during identity extraction": "文件在体检期间发生变化，请重新选择。",
+                      "pdf_sha256_mismatch": "文件在入库前发生变化，请重新选择。",
+                      "stored_pdf_sha256_mismatch": "已存正文指纹不一致，请核对项目文件。"}.get(str(error), str(error))
+        return {"name": path.name, "status": "error", "reason": reason}
+
+    if progress:
+        progress(0, len(paths))
+    for number, path in enumerate(paths):
+        try:
+            if path.suffix.lower() != ".pdf" or not path.is_file():
+                raise ValueError("请选择存在的本地 PDF。")
+            if not source_id and bound:
+                sha = file_digest(path)
+                if len(bound.get(sha, ())) == 1:
+                    results[number] = reuse_pdf(ws.project, bound[sha][0], path, sha)
+        except (OSError, ValueError) as error:
+            if source_id:
+                raise
+            results[number] = failed(path, error)
+        if results[number] is None:
+            pending[number] = path
+        else:
+            advance()
+
+    def inspect(number, get_facts):
+        try:
+            inspected[number] = get_facts()
+        except (OSError, ValueError) as error:
+            if source_id:
+                raise
+            results[number] = failed(paths[number], error)
+        advance()
+
+    if progress and len(pending) >= 8 and (os.cpu_count() or 1) > 1:
+        with ProcessPoolExecutor(max_workers=min(os.cpu_count(), 8)) as pool:
+            futures = {pool.submit(pdf_identity.inspect_pdf, path, cfg): number for number, path in pending.items()}
+            for future in as_completed(futures):
+                inspect(futures[future], future.result)
+    else:
+        for number, path in pending.items():
+            inspect(number, lambda: pdf_identity.inspect_pdf(path, cfg))
+
+    changed = False
+    for number, path in pending.items():
+        if results[number] is not None:
+            continue
+        facts = inspected[number]
+        if not source_id and facts.get("technical_error"):
+            reason = {"not_pdf_bytes": "文件内容不是 PDF。", "pdf_too_large": "PDF 超出体检大小限制。",
+                      "pdf_page_limit": "PDF 超出体检页数限制。", "encrypted_pdf": "PDF 需要密码才能打开。"}.get(
+                          facts["technical_error"], "无法读取 PDF 正文。")
+            results[number] = {"name": path.name, "status": "error", "reason": reason}
+            continue
         row = known.get(source_id)
         if row is None:
-            ids = [r for r in known.values() if (r.get("doi") and r["doi"] in facts.get("own_dois", []))
-                   or (r.get("pmid") and r["pmid"] in facts.get("own_pmids", []))]
-            candidates = ids or [r for r in known.values() if
-                                 pdf_identity.title_score(r["title"], facts.get("frontmatter_text", "")) >= cfg["strong_title_score"]]
-            if len(candidates) != 1:
-                results.append({"name": path.name, "status": "unmatched", "reason": "未能唯一匹配，请从对应文献行上传。"})
+            candidates = pdf_identifier_matches(known.values(), facts)
+            if not candidates:
+                front = pdf_identity.title_text(facts.get("frontmatter_text"))
+                if front:
+                    candidates = [known[sid] for sid, title in titles.items()
+                                  if pdf_identity.normalized_title_score(title, front) >= cfg["strong_title_score"]]
+            if len(candidates) == 1:
+                row = candidates[0]
+            else:
+                try:
+                    row, facts = recover_pdf_match(path, facts, known.values(), cfg)
+                except (OSError, ValueError) as error:
+                    results[number] = failed(path, error)
+                    continue
+            if row is None:
+                reason = "匹配到多条题录，请从对应文献行上传。" if candidates else "当前项目中未找到足够的 DOI、PMID 或题名证据。"
+                results[number] = {"name": path.name, "status": "unmatched", "reason": reason,
+                                   **pdf_filename_hint(path, known.values())}
                 continue
-            row = candidates[0]
             if row["pdf_sha256"] and row["pdf_sha256"] != facts["file_sha256"]:
-                results.append({"name": path.name, "status": "unmatched", "reason": "已有不同正文，请从对应文献行确认替换。"})
+                results[number] = {"name": path.name, "source_id": row["source_id"], "status": "conflict",
+                                   "reason": "已有不同版本的正文，请从对应文献行核对后替换。"}
                 continue
-        target = put_object(path, ws.project / "library/objects", facts["file_sha256"])
-        check = checked_body(ws.project, row, target, facts)
+        try:
+            if not source_id and row["pdf_sha256"] == facts["file_sha256"]:
+                results[number] = reuse_pdf(ws.project, row, path, facts["file_sha256"])
+                if results[number] is not None:
+                    continue
+            target = put_object(path, ws.project / "library/objects", facts["file_sha256"])
+            check = checked_body(ws.project, row, target, facts)
+        except (OSError, ValueError) as error:
+            if source_id:
+                raise
+            results[number] = failed(path, error)
+            continue
         if row.get("pdf_sha256") != check["pdf_sha256"] and (
                 row.get("pdf_sha256") or row.get("body_review_history") or row["body_status"] == "anomaly"):
             append_event(row, "replace", new_pdf_sha256=check["pdf_sha256"], new_check_id=check["check_id"])
         row.update(check, body_origin="manual")
-        results.append({"name": path.name, "source_id": row["source_id"], "status": row["body_status"],
-                        "reason": row["anomaly_reason"]})
-    write(ws.index_path, index, immutable=False)
+        results[number] = {"name": path.name, "source_id": row["source_id"], "status": row["body_status"],
+                           "reason": row["anomaly_reason"]}
+        changed = True
+    if changed:
+        write(ws.index_path, index, immutable=False)
     return {"files": results, **summary(index["records"])}
 
 

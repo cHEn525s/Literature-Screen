@@ -11,6 +11,7 @@ from deepseek_screening.common import digest, now, read, write
 from deepseek_screening.response_validation import strict_json
 from deepseek_screening.state_store import StateStore
 from . import llm_provider
+from .screening_queue import category
 
 OUTPUT_LIMIT = 4096
 DEEPSEEK_FLASH_OUTPUT_LIMIT = 65_536
@@ -30,7 +31,7 @@ def limits(body, total):
             raise ValueError
         budget = int((amount * 1000000).to_integral_value(rounding=ROUND_FLOOR))
         scope = str(body.get("scope", "100"))
-        default = max(1, total) if scope in ("all", "range", "selected") else int(scope)
+        default = max(1, total) if scope in ("all", "range", "selected", "retry_ai") else int(scope)
         count = body.get("max_records", default)
         if type(count) is not int or count < 1 or default < 1 or budget < 1:
             raise ValueError
@@ -238,6 +239,9 @@ class ScreeningRunner:
                 raise ValueError("项目正在导入或保存资料，请稍后开始初筛。")
             rows = self.ws.records()
             n, budget = limits(body, len(rows))
+            queue_retry = body.get("scope") == "retry_ai"
+            if queue_retry and (retry or "source_ids" in body):
+                raise ValueError("「AI 需重跑」按当前队列选篇，请直接设置篇数上限。")
             selected = self.status()["retryable_failed_ids"] if retry else body.get("source_ids")
             if selected is not None and (not isinstance(selected, list) or
                     not all(isinstance(s, str) for s in selected) or
@@ -261,13 +265,18 @@ class ScreeningRunner:
                     allowed = row.get("single_ai_eligible", row["ai_eligible"]) if explicit_single else row["ai_eligible"]
                     if not allowed or (ranges and not ranges(row["number"])):
                         continue
-                    if selected is not None:
+                    if queue_retry:
+                        if category(row) != "retry_ai":
+                            continue
+                    elif selected is not None:
                         if sid not in selected:
                             continue
                     elif row["decision_status"] != "unreviewed" or sid in unknown or self.ws.review.reuse_ai(
                             row, version(row, rules["sha256"], cfg), rules["sha256"]):
                         continue
                     candidates.append(row)
+                if queue_retry and not candidates:
+                    raise ValueError("当前没有可重跑的文献。")
                 snapshot = {"project_id":self.ws.project_id, "rules_sha256":rules["sha256"], "rules":rules["pack"],
                             "provider":cfg["provider"], "endpoint_sha256":digest(cfg["base_url"]), "model":cfg["model"],
                             "effort":cfg["effort"], "input_rate":str(rates[0]), "output_rate":str(rates[1]),

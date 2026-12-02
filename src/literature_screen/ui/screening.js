@@ -57,7 +57,7 @@ export async function renderScreen(ctx, target) {
     <button id="btnInclude" class="dec-btn inc">✓ 纳入 <span class="kbd">1</span></button><button id="btnExclude" class="dec-btn exc">× 排除 <span class="kbd">2</span></button><button id="btnPending" class="dec-btn pnd">? 待核实 <span class="kbd">3</span></button></div>
     <div class="decision-note"><input class="input" id="noteInput" maxlength="500" placeholder="选填备注（留空即可直接审阅）"><label><input type="checkbox" id="syncNoteChk"> 写交付表</label></div></div></aside></div>`;
   let data = null, nextRow = null, recordTicket = 0, selectedRule = '', tags = null, undo = null, chain = Promise.resolve();
-  let job = {}, previousJob = '', timer, notice, lastTotal = -1, polling = false, externalCount = 0, pendingActions = 0;
+  let job = {}, previousJob = '', timer, notice, lastTotal = -1, polling = false, externalCount = 0, retryCount = 0, pendingActions = 0;
   function action(fn) {
     pendingActions++;
     chain = chain.then(() => ctx.alive() && fn()).catch(e => { if (ctx.alive()) toast(e.message); })
@@ -66,8 +66,15 @@ export async function renderScreen(ctx, target) {
   }
   const queue = new ReviewQueue(ctx, choose, progress);
   const reader = new ReviewReader(ctx, replace);
+  const retryLabel = () => `AI 需重跑（${fmt(retryCount)} 篇）`;
   function progress(list) {
     externalCount = list.counts.external || 0;
+    retryCount = list.counts.retry_ai || 0;
+    const retryOption = el('aiScope')?.querySelector('[value="retry_ai"]');
+    if (retryOption) {
+      retryOption.textContent = retryLabel();
+      retryOption.disabled = !retryCount;
+    }
     el('externalReviewBtn').textContent = '外部 AI 判读' + (externalCount ? ' · ' + fmt(externalCount) : '');
     if (lastTotal !== list.total) { ctx.count(list.total); lastTotal = list.total; }
     const done = list.counts.decided;
@@ -99,9 +106,13 @@ export async function renderScreen(ctx, target) {
   function evidence() {
     if (!data) return;
     const d = data, r = d.record, stale = r.ai_needs_review;
-    const evaluations = new Map((stale ? [] : d.ai.rule_evaluations || []).map(x => [x.rule_id,x]));
+    const awaitsExternal = r.external_review_eligible;
+    const externalResult = !stale && !awaitsExternal && d.ai_meta.origin === 'external_multimodal';
+    const showBodyNotices = !externalResult && (!awaitsExternal ||
+      d.body_health?.remaining.includes('font_encoding_artifacts_review'));
+    const evaluations = new Map((stale || awaitsExternal ? [] : d.ai.rule_evaluations || []).map(x => [x.rule_id,x]));
     const selected = d.rules.find(x => x.rule_id === selectedRule);
-    const quotes = stale ? [] : d.ai.evidence || [];
+    const quotes = stale || awaitsExternal ? [] : d.ai.evidence || [];
     const tone = id => {
       const rule = evaluations.get(id);
       if (!rule) return '';
@@ -120,15 +131,14 @@ export async function renderScreen(ctx, target) {
       r.pmid ? `<span>PMID ${esc(r.pmid)}</span>` : '', r.doi ? `<span>DOI ${esc(r.doi)}</span>` : '',
       r.report_type === 'protocol' ? '<span class="pill pill-warn">研究方案</span>' : ''].filter(Boolean).join('');
     const canSingleAi = r.single_ai_eligible ?? r.ai_eligible;
-    const awaitsExternal = r.external_review_eligible;
     const aiReason = stale ? '当前引文需按新正文与规则重新定位。' :
       d.ai.reason || '尚未执行 AI 初筛，可点击下方按钮初筛或直接人工裁决。';
     const runOneLabel = r.report_type === 'protocol' ? (d.ai_meta.model ? '重算辅助核实' : '单篇 AI 辅助核实') : (d.ai_meta.model ? '重算本篇' : '初筛本篇');
     el('evidence').innerHTML = `<header class="paper-identity"><div class="paper-identity-meta">${identityBits}</div>
       <h3 class="paper-identity-title">${esc(r.title || r.doi || r.source_id)}</h3></header>
       ${d.body_health && (d.body_health.issues.length || d.body_health.confirmed.length || d.body_health.history.length || d.body_health.report_type === 'protocol') ?
-        `<section class="ai-summary-card ${d.body_health.issues.length ? 'pending' : ''}">${bodyNotices(d.body_health,true)}${bodyDetails(d,true)}</section>` : ''}
-      ${awaitsExternal && !d.ai_meta.result_path ? `<p class="hint">可在顶部「外部 AI 判读」批量导出并导入本篇证据。</p>` : `
+        `<section class="ai-summary-card ${d.body_health.issues.length ? 'pending' : ''}">${showBodyNotices ? bodyNotices(d.body_health,true) : ''}${bodyDetails(d,true)}</section>` : ''}
+      ${awaitsExternal ? `<p class="hint">本篇已进入「待外部判读」。在顶部「外部 AI 判读」批量导出 PDF，判读后导入建议和原文证据。</p>` : `
       <div class="ai-summary-card ${stale ? 'pending' : ['include','exclude','pending'].includes(r.ai_status) ? r.ai_status : ''}"><div class="review-head"><strong>${stale ? '正文或规则已变化，AI 待重算' : esc(aiLabels[r.ai_status] || aiLabels.unscreened)}</strong><span class="hint">${esc(d.ai_meta.model || '')}</span></div>
       <p class="review-copy">${esc(aiReason)}</p>
       ${r.ai_status === 'failed' ? aiFailureDetails(d.ai) : ''}
@@ -155,7 +165,7 @@ export async function renderScreen(ctx, target) {
     if (el('undoHistory')) el('undoHistory').onclick = () => action(() => revert({sid:r.source_id,id:d.undo_event_id,revision:d.revision}));
   }
   function externalPanel() {
-    modal('外部 AI 批量判读', `<p>待外部判读 ${fmt(externalCount)} 篇。仅收录文字无法可靠提取的 PDF。</p>
+    modal('外部 AI 批量判读', `<p>待外部判读 ${fmt(externalCount)} 篇。收录所有待确认正文，包括题名、文件类型、页码和字体编码异常。</p>
       <p>导出的 ZIP 包含清单、原 PDF、提示词和答复模板。</p>
       <p>解压后可分批提交 PDF 给具备多模态能力的 AI，再将返回的 JSON 导入这里。</p>
       ${externalCount ? '<label class="field">导出编号区间<input class="input" id="externalRange" maxlength="250" placeholder="留空导出全部，或填写 1-50,72,82"></label>' : ''}
@@ -191,9 +201,9 @@ export async function renderScreen(ctx, target) {
       modal('外部 AI 导入结果', `<p>已导入 ${fmt(imported)} 篇 · 已有相同结果 ${fmt(unchanged)} 篇 · 未导入 ${fmt(errors.length)} 项</p>
         ${errors.length ? '<ul>' + errors.map(e => `<li>${esc(e.name)} · ${esc(e.reason)}</li>`).join('') + '</ul>' : ''}`,
         first ? '查看第一篇' : '', async () => {
-          const list = await ctx.call('records?' + new URLSearchParams({filter:'all', limit:1, anchor:first}));
+          const list = await ctx.call('records?' + new URLSearchParams({filter:'review', limit:1, anchor:first}));
           if (!ctx.alive()) return;
-          queue.filter = 'all';
+          queue.filter = 'review';
           queue.query = el('qSearch').value = '';
           await queue.reset(Math.max(0, list.position));
         });
@@ -339,7 +349,7 @@ export async function renderScreen(ctx, target) {
       budget();
     });
   }
-  function showBlocker(task, ids, retry) {
+  function showBlocker(task, resume) {
     const canPause = task.kind === 'detect' && task.state === 'running';
     modal('初筛暂未开始',`<p id="aiBlockerStatus" role="status">${esc(blockerText(task))}</p>
       <p class="hint">${canPause ? '可让当前篇核查完成后暂停，本轮已完成的核查会保存。' : '补充材料任务结束后即可开始初筛。'}</p>
@@ -348,30 +358,39 @@ export async function renderScreen(ctx, target) {
         const current = await ctx.call('supplements/detect/pause','POST',{task_id:task.id});
         if (!ctx.alive()) return;
         job = await ctx.call('ai/status');
-        if (current.state === 'pausing' && job.blocking_supplement) showBlocker(job.blocking_supplement, ids, retry);
-        else budget(ids,retry);
+        if (current.state === 'pausing' && job.blocking_supplement) showBlocker(job.blocking_supplement, resume);
+        else resume();
       });
-    on(el('aiOpenBudget'), () => budget(ids,retry));
+    on(el('aiOpenBudget'), resume);
   }
-  function budget(ids=null,retry=false) {
+  function budget(ids=null,retry=false,draft=null) {
     if (['running','pausing'].includes(job.state)) return jobInfo();
-    if (job.blocking_supplement) return showBlocker(job.blocking_supplement, ids, retry);
+    if (job.blocking_supplement) return showBlocker(job.blocking_supplement, () => budget(ids, retry, draft));
     if (retry && !job.retryable_failed_ids?.length) return jobInfo();
     const fixed = ids || retry;
+    const initialScope = draft?.scope || '100';
+    const scopes = [['50','先跑 50 篇'], ['100','先跑 100 篇'], ['200','先跑 200 篇'], ['all','全部未筛'],
+      ['retry_ai',retryLabel()], ['range','指定原表编号区间']];
+    const scopeInput = fixed ? '' : `<select class="input" id="aiScope" aria-label="运行范围">${scopes.map(([key,label]) =>
+      `<option value="${key}"${key === initialScope ? ' selected' : ''}${key === 'retry_ai' && !retryCount ? ' disabled' : ''}>${esc(label)}</option>`).join('')}</select>
+      <input class="input" id="aiRange" placeholder="例如 1-50,72" value="${esc(draft?.range_expr || '')}" ${initialScope === 'range' ? '' : 'hidden'}>`;
+    const limit = draft?.max_records ?? (ids ? 1 : retry ? job.retryable_failed_ids.length : 100);
     modal(retry ? '重试失败篇' : ids ? '单篇 AI 初筛' : 'AI 批量初筛',
-      `<div class="field"><strong>${fixed ? (ids ? '当前文献' : '上次失败文献') : '运行范围'}</strong>${fixed ? '' : '<select class="input" id="aiScope"><option value="50">先跑 50 篇</option><option value="100" selected>先跑 100 篇</option><option value="200">先跑 200 篇</option><option value="all">全部未筛</option><option value="range">指定原表编号区间</option></select><input class="input" id="aiRange" placeholder="例如 1-50,72" hidden>'}</div>
-      <label class="field">篇数上限<input class="input" id="aiLimit" type="number" min="1" step="1" value="${ids ? 1 : retry ? job.retryable_failed_ids.length : 100}"></label>
-      <label class="field">人民币消费上限（元）<input class="input" id="aiBudget" type="number" min="0.000001" step="any" value="${esc(ctx.budget)}"></label>
-      <p class="hint">按设置的模型单价在每次请求前预留费用，超时的请求保留预留额。模型为 ${esc(ctx.model)}。</p>`,'开始初筛',async () => {
+      `<div class="field"><strong>${fixed ? (ids ? '当前文献' : '上次失败文献') : '运行范围'}</strong>${scopeInput}</div>
+      <label class="field">篇数上限<input class="input" id="aiLimit" type="number" min="1" step="1" value="${limit}"></label>
+      <label class="field">人民币消费上限（元）<input class="input" id="aiBudget" type="number" min="0.000001" step="any" value="${esc(draft?.budget_cny ?? ctx.budget)}"></label>
+      <p class="hint">按设置的模型单价在每次请求前预留费用，超时的请求保留预留额。模型为 ${esc(ctx.model)}。</p>`,
+      retry || initialScope === 'retry_ai' ? '开始重跑' : '开始初筛', async () => {
         const scope = fixed ? 'all' : el('aiScope').value;
+        const options = {scope, max_records:Number(el('aiLimit').value), budget_cny:el('aiBudget').value,
+          range_expr:el('aiRange')?.value || '', ...(ids ? {source_ids:ids} : {})};
         try {
-          job = await ctx.call('ai/'+(retry?'retry-failed':'start'),'POST',{scope, max_records:Number(el('aiLimit').value),
-            budget_cny:el('aiBudget').value,range_expr:el('aiRange')?.value || '',...(ids?{source_ids:ids}:{})});
+          job = await ctx.call('ai/'+(retry?'retry-failed':'start'),'POST',options);
         } catch (error) {
           const latest = await ctx.call('ai/status');
           if (ctx.alive() && latest.blocking_supplement) {
             job = latest;
-            return showBlocker(latest.blocking_supplement, ids, retry);
+            return showBlocker(latest.blocking_supplement, () => budget(ids, retry, options));
           }
           throw error;
         }
@@ -380,7 +399,9 @@ export async function renderScreen(ctx, target) {
     if (!fixed) el('aiScope').onchange = e => {
       const s = e.target.value;
       el('aiRange').hidden = s !== 'range';
-      el('aiLimit').value = ['all','range'].includes(s) ? Math.max(lastTotal,1) : Number(s);
+      el('aiLimit').value = s === 'retry_ai' ? Math.max(retryCount,1) :
+        ['all','range'].includes(s) ? Math.max(lastTotal,1) : Number(s);
+      el('dialogConfirm').textContent = s === 'retry_ai' ? '开始重跑' : '开始初筛';
     };
   }
   el('btnInclude').onclick = () => action(() => commit('include'));

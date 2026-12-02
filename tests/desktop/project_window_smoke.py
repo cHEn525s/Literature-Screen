@@ -21,6 +21,7 @@ from PIL import Image
 import m2_samples as sample
 from window_smoke import FixtureProvider, capture_window, until
 from literature_screen import desktop_shell
+from literature_screen.litdesk_importer import pdf_identity
 from literature_screen.projects import ProjectRegistry, file_digest
 from literature_screen.workspace import DesktopWorkspace
 
@@ -43,6 +44,7 @@ def fill_native_picker(path):
     for assembly in ("UIAutomationTypes", "UIAutomationClient"):
         clr.AddReference(str(wpf / (assembly + ".dll")))
     from System import IntPtr
+    from System.Runtime.InteropServices import COMException
     from System.Windows.Automation import AutomationElement as Element, ControlType, InvokePattern, PropertyCondition, TreeScope, ValuePattern
 
     user = ctypes.WinDLL("user32", use_last_error=True)
@@ -60,22 +62,32 @@ def fill_native_picker(path):
     until(ours,"own native file dialog did not appear")
     root = Element.FromHandle(IntPtr(ours()))
     def find_fields():
-        edits = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.ControlTypeProperty,ControlType.Edit))
-        buttons = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.AutomationIdProperty,"1"))
-        edit = next((x for x in edits if x.Current.ClassName=="Edit" and (
-                x.Current.AutomationId in ("1001","1148") or any(t in x.Current.Name for t in ("文件","File name","Folder:")))),None)
-        button = next((x for x in buttons if any(t in x.Current.Name for t in
-                      ("打开","保存","选择文件夹","Open","Save","Select Folder"))),None)
-        if edit and button:
-            return edit,button
+        try:
+            edits = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.ControlTypeProperty,ControlType.Edit))
+            buttons = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.AutomationIdProperty,"1"))
+            edit = next((x for x in edits if x.Current.ClassName=="Edit" and (
+                    x.Current.AutomationId in ("1001","1148") or any(t in x.Current.Name for t in ("文件","File name","Folder:")))),None)
+            button = next((x for x in buttons if any(t in x.Current.Name for t in
+                          ("打开","保存","选择文件夹","Open","Save","Select Folder"))),None)
+            if edit and button:
+                return edit,button
+        except COMException:
+            return None
+    fields = []
+    def capture_fields():
+        pair = find_fields()
+        if pair:
+            fields.extend(pair)
+        return pair
+
     try:
-        until(find_fields,"file-name control did not appear",8)
+        until(capture_fields,"file-name control did not appear",12)
     except AssertionError:
         edits = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.ControlTypeProperty,ControlType.Edit))
         controls = root.FindAll(TreeScope.Descendants,PropertyCondition(Element.AutomationIdProperty,"1"))
         raise AssertionError("Picker controls: " + str([(x.Current.Name,x.Current.ClassName,x.Current.AutomationId)
                              for x in [*edits,*controls] if x.Current.ClassName])) from None
-    edit,button = find_fields()
+    edit,button = fields
     print("Picker edit:",edit.Current.Name,edit.Current.AutomationId,"button:",button.Current.Name,flush=True)
     edit.GetCurrentPattern(ValuePattern.Pattern).SetValue(str(path.resolve()))
     time.sleep(.15)
@@ -229,6 +241,42 @@ def synthetic(ui,desk,tmp,provider):
         for file in (partial,captured):
             if file.resolve().parent==downloads.resolve() and file.name.startswith(name):
                 file.unlink(missing_ok=True)
+    pdf_folder = tmp / "正文 PDF"
+    pdf_folder.mkdir()
+    sha = ws.records()[0]["pdf_sha256"]
+    same = pdf_folder / "01-已入库.pdf"
+    same.write_bytes((ws.project / "library/objects" / (sha + ".pdf")).read_bytes())
+    invalid = pdf_folder / "02-损坏.pdf"
+    invalid.write_bytes(b"invalid PDF")
+    sample.pdf(pdf_folder / "03-sample-1.pdf", "Sediment deposits along a volcanic ridge", "10.1234/unrelated")
+    release = threading.Event()
+    inspect = pdf_identity.inspect_pdf
+
+    def hold_pdf(path, config):
+        if path == invalid:
+            assert release.wait(25), "PDF import progress did not appear"
+        return inspect(path, config)
+
+    with patch.object(pdf_identity, "inspect_pdf", hold_pdf):
+        try:
+            ui.click("#pdfFolderBtn")
+            fill_native_picker(pdf_folder)
+            ui.wait("document.querySelector('#pdfImportStatus')?.textContent.includes('1 / 3')")
+            ui.wait("document.querySelector('#pdfFolderBtn')?.disabled")
+        finally:
+            release.set()
+        ui.wait("document.querySelector('#pdfImportStatus')?.textContent.includes('未导入 1 份')")
+        ui.click("#pdfImportResult")
+        ui.wait("document.querySelector('.modal-body')?.textContent.includes('文件内容不是 PDF')")
+        ui.wait("document.querySelector('[data-pdf-record=sample-1]')?.textContent.includes('核对候选文献')")
+        ui.click("[data-pdf-record=sample-1]")
+        ui.wait("document.querySelector('[data-view=screen]')?.getAttribute('aria-current') === 'page'")
+        ui.click("[data-view=intake]")
+    assert ws.records()[0]["pdf_sha256"] == sha
+    ui.click("#dropPdfBtn")
+    fill_native_picker(same)
+    ui.wait("document.querySelector('#pdfImportStatus')?.textContent.includes('已处理 1 份 PDF · 已存在 1 份')")
+
     ui.click("#manageProjects");ui.click("#newProject")
     ui.enter("#projectName","独立空批次");ui.click("#dialogConfirm")
     ui.wait("document.querySelector('.stat-val')?.textContent==='0'")
@@ -247,6 +295,7 @@ def synthetic(ui,desk,tmp,provider):
             "project_create_rename_switch_delete":True,"excel_native_picker":True,"body_sha256":ws.records()[0]["pdf_sha256"],
             "word_md_parse_http_calls":len(provider.requests),"provider":"loopback OpenAI-compatible fixture",
             "word_cancel_unchanged":True,"md_confirm_changed":True,"yaml_native_export_import":True,"manual_edit":"X11",
+            "native_pdf_folder_progress_and_results":True,"native_pdf_file_reused":True,
             "downloads_folder":str(downloads),"capture_unchanged_until_click":True,"captured_test_file_removed":True,
             "javascript_errors":[]}
 

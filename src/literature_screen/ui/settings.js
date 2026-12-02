@@ -302,7 +302,7 @@ export class SettingsPage {
       const input = event.target;
       if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
         input.value = this.cfg.request_concurrency ?? 1;
-        toast('并发数请输入 1 到 8 的整数。');
+        toast(`并发数请输入 ${input.min} 到 ${input.max} 的整数。`);
         return;
       }
       this.cfg.request_concurrency = input.valueAsNumber;

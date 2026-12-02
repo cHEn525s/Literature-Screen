@@ -22,7 +22,7 @@ function reasonText(review) {
 }
 
 function filePresentation(file) {
-  const auto = (file.reviews || []).findLast(r=>r.classification_origin==='automatic') ||
+  const auto = (file.reviews || []).findLast(r=>['automatic','external_multimodal'].includes(r.classification_origin)) ||
     (file.classification_origin==='automatic' && file.classification!=='pending' ? file : null);
   const reason = reasonText(auto);
   const label = (file.reference_label || '').trim();
@@ -35,8 +35,10 @@ function filePresentation(file) {
   const title = topic.length>100 ? topic.slice(0,99).trimEnd()+'…' : topic;
   let advice = auto && recommendations[auto.classification];
   if (auto && file.classification==='pending') advice = ['warn','历史 AI 建议 · 待重判'];
+  else if (advice && auto.classification_origin==='external_multimodal') advice = [advice[0], '外部 '+advice[1]];
   else if (advice && !file.high_confidence && !reviewed(file)) advice = recommendations.unclear;
-  return {title, reason, advice};
+  const citations = auto?.classification_origin==='external_multimodal' ? auto.external_evidence || [] : [];
+  return {title, reason, advice, citations};
 }
 
 function fileMeta(file) {
@@ -54,7 +56,7 @@ function decisionButtons(file, busy) {
 }
 
 export function inventoryRow(file, busy) {
-  const {title, reason, advice} = filePresentation(file);
+  const {title, reason, advice, citations} = filePresentation(file);
   const meta = fileMeta(file);
   const format = file.filename.split('.').at(-1).toUpperCase();
   const openLabel = imageFile(file) ? '查看大图' : '打开原件';
@@ -73,6 +75,8 @@ export function inventoryRow(file, busy) {
       </div>
     </div>
     ${reason ? `<p class="supp-file-reason" title="${esc(reason)}">${esc(reason)}</p>` : ''}
+    ${citations.length ? `<details class="supp-file-evidence"><summary>原件证据（${citations.length}）</summary>${citations.map(c=>
+      `<p><strong>${c.pdf_page ? '第 '+esc(c.pdf_page)+' 页 · ' : ''}${esc(c.location)}</strong>　“${esc(c.quote)}”</p>`).join('')}</details>` : ''}
   </article>`;
 }
 

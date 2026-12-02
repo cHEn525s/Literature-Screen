@@ -96,7 +96,8 @@ def exercise(ui, project, output, exported, opened, ids):
     ui.click('[data-view=supplements]')
     ui.wait("document.querySelector('#suppDetail')?.dataset.source==='demo-1'")
     assert ui.js("""(() => {const bar=document.querySelector('#projectTopbar');
-      return bar.offsetHeight===52 && bar.querySelectorAll('button').length===3 &&
+      return bar.offsetHeight===52 &&
+        [...bar.querySelectorAll('button')].map(button=>button.id).join(',')==='suppExport,suppHandoff,suppExternal,suppAi' &&
         document.querySelector('.supp-queue').offsetWidth===316 &&
         !document.querySelector('.supp-pipeline,#stepDetectBtn,#stepFetchBtn,#suppSingleFetch,#suppPreview');})()""")
     assert_partition(ui)

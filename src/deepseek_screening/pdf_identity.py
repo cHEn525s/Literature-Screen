@@ -39,7 +39,9 @@ def title_text(value):
     return ' '.join(re.findall(r'[^\W_]+',value,flags=re.UNICODE))
 
 def title_score(title,front):
-    a=title_text(title);b=title_text(front)
+    return normalized_title_score(title_text(title), title_text(front))
+
+def normalized_title_score(a, b):
     if not a or not b:return 0.
     if len(a.split())<4:return 1. if a==b else 0.
     if a in b:return 1.
@@ -166,7 +168,7 @@ def analyze_texts(texts,metadata=None,cfg=None):
         'publication_year_candidates':sorted(set(re.findall(r'\b((?:19|20)\d{2})\s*[;:]',pre_refs))),
         'filename_used_as_identity':False,'language_assessment':'not_determined_by_this_module'}
 
-def _pdfium_texts(path, max_pages):
+def _pdfium_texts(path, max_pages, *, first_page=False):
     import pypdfium2 as pdfium
     from .pdf_runtime import PDFIUM_LOCK
     with PDFIUM_LOCK:
@@ -174,7 +176,7 @@ def _pdfium_texts(path, max_pages):
         try:
             if len(doc)>max_pages:raise ValueError('pdf_page_limit')
             texts=[]
-            for number in range(len(doc)):
+            for number in range(min(len(doc), 1) if first_page else len(doc)):
                 page=doc[number]
                 try:
                     text=page.get_textpage()
@@ -183,6 +185,14 @@ def _pdfium_texts(path, max_pages):
                 finally:page.close()
             return texts
         finally:doc.close()
+
+
+def first_page_identity(path, cfg):
+    try:
+        texts = _pdfium_texts(path, cfg["max_pdf_pages"], first_page=True)
+    except Exception:
+        return None
+    return analyze_texts(texts, cfg=cfg)
 
 
 def inspect_pdf(path,cfg=None):

@@ -1,5 +1,6 @@
 import io
 import json
+import zipfile
 
 import pytest
 from PIL import Image
@@ -175,6 +176,55 @@ def test_bound_file_preview(project, tmp_path, suffix):
     Path(registered).write_bytes(b"changed fixture")
     with pytest.raises(ValueError, match="指纹"):
         call("supplements/file/path"+query)
+
+
+def test_external_attachment_evidence_round_trip(project, tmp_path):
+    ws, _, call, _ = project
+    sid = "demo-1"
+    pdf = tmp_path / "table.pdf"
+    sheet = tmp_path / "plan.csv"
+    sheet.write_text("Week,Procedure\n4,Visit", encoding="utf-8")
+    c = canvas.Canvas(str(pdf))
+    c.drawString(40, 700, "Table 1. Response rate 34%")
+    c.save()
+    for p in (pdf, sheet):
+        store.receive(ws, sid, p, "交接包")
+    store.receive(ws, "demo-2", pdf, "交接包")
+    package = tmp_path / "attachments.zip"
+    route = "supplements/external-review/"
+    assert call(route+"export", "POST", {"path": str(package), "include_pending": False})["total"] == 2
+    with zipfile.ZipFile(package) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        reply = json.loads(archive.read("response_template.json"))
+        for item, entry in zip(reply["results"], manifest["records"]):
+            is_pdf = entry["filename"] == pdf.name
+            assert archive.read(entry["file"]) == (pdf if is_pdf else sheet).read_bytes()
+            item.update(classification="mixed" if is_pdf else "non_result", reason="含疗效结果" if is_pdf else "仅列访视安排",
+                        evidence=[{"location":"Table 1" if is_pdf else "A2:B2", "pdf_page":2 if is_pdf else None,
+                                   "quote":"Response rate 34%" if is_pdf else "4,Visit"}])
+    answer = tmp_path / "answer.json"
+    def submit():
+        answer.write_text(json.dumps(reply), "utf-8")
+        return call(route+"import", "POST", {"path": str(answer)})
+    report = submit()
+    assert report["imported"] == 1 and "物理页码" in report["errors"][0]
+    scanned = next(r for r in reply["results"] if r["classification"] == "mixed")
+    scanned["evidence"][0]["pdf_page"] = 1
+    evidence = scanned.pop("evidence")
+    assert "原件证据" in submit()["errors"][0]
+    scanned["evidence"] = evidence
+    assert submit() == {"imported": 1, "unchanged": 1, "errors": [], "first_source_id": sid}
+    assert submit()["unchanged"] == 2
+    row = call("supplements?bucket=review&include_pending=false")["rows"][0]
+    assert row["review_count"] == 2 and {f["classification"] for f in row["files"]} == {"mixed", "non_result"}
+    assert all(f["classification_origin"] == "external_multimodal" and f["external_evidence"] for f in row["files"])
+    assert len([e for e in call("delivery/preview")["errors"] if "外部 AI" in e["problem"]]) == 2
+    call("supplements/classify/override", "POST", {"source_id": sid, "sha256": scanned["sha256"], "classification": "mixed"})
+    scanned["reason"] = "新的理由"
+    assert "人工决定" in submit()["errors"][0]
+    reviewed = store.dossier(ws, sid)["files"]
+    assert sum(store.needs_review(f) for f in reviewed) == 1
+    assert any(h.get("external_evidence") == evidence for f in reviewed for h in f["reviews"])
 
 
 def test_handoff_preview_file_and_title_are_display_only(project, tmp_path):

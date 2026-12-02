@@ -73,8 +73,8 @@ def _settings(previous, changes):
         amount = value[key]
         if type(amount) not in (int, float) or amount < 0 or not math.isfinite(amount):
             raise ValueError("预算和参考价格须为非负的有限数值。")
-    if type(value["request_concurrency"]) is not int or not 1 <= value["request_concurrency"] <= 8:
-        raise ValueError("模型请求并发数须为 1 至 8 的整数。")
+    if type(value["request_concurrency"]) is not int or not 1 <= value["request_concurrency"] <= 500:
+        raise ValueError("模型请求并发数须为 1 至 500 的整数。")
     if type(value["downloads_watch"]) is not bool:
         raise ValueError("Downloads 设置格式无效。")
     value["scansci_path"] = _text(value["scansci_path"], "ScanSci 路径")
