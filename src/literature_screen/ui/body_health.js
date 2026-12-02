@@ -8,8 +8,10 @@ const shortcuts = {confirm:'C', confirm_protocol:'P', attachment:'A', replace:'R
   recheck:'D', manual:'M', reassign:'G', resume_ai:'U'};
 const typeIssues = new Set(['not_main_article', 'supplement_or_appendix', 'protocol', 'abstract_or_poster']);
 const isConfirm = action => action === 'confirm' || action === 'confirm_protocol';
+const confirmsReadability = (action, issue) => action === 'confirm' && issue === font;
+const requiresSecondPress = (action, issue) => isConfirm(action) && !confirmsReadability(action, issue);
 const actionLabel = (action, issue, kind = '') => {
-  if (action === 'confirm' && issue === font) return '确认可用于 AI 初筛';
+  if (confirmsReadability(action, issue)) return '确认可用于 AI 初筛';
   if (action === 'confirm' && (typeIssues.has(kind) || typeIssues.has(issue))) return '确认当前文件为正文';
   if (action === 'replace' && ['body_missing','body_unobtainable','pdf_not_found'].includes(issue)) return '补传正文';
   return actions[action];
@@ -17,7 +19,7 @@ const actionLabel = (action, issue, kind = '') => {
 const buttonText = (label, key) => esc(label) + (key ? ` <span class="kbd" aria-hidden="true">${esc(key)}</span>` : '');
 const button = (action, issue = '', kind = '', showShortcuts = false) => {
   const key = showShortcuts ? shortcuts[action] : '';
-  return `<button class="btn btn-sm" data-body-action="${action}" data-body-issue="${esc(issue)}"${kind ? ` data-body-kind="${esc(kind)}"` : ''}${key ? ` data-body-key="${key}" aria-keyshortcuts="${key}"` : ''}${isConfirm(action) ? ' aria-pressed="false"' : ''}>${buttonText(actionLabel(action, issue, kind), key)}</button>`;
+  return `<button class="btn btn-sm" data-body-action="${action}" data-body-issue="${esc(issue)}"${kind ? ` data-body-kind="${esc(kind)}"` : ''}${key ? ` data-body-key="${key}" aria-keyshortcuts="${key}"` : ''}${requiresSecondPress(action, issue) ? ' aria-pressed="false"' : ''}>${buttonText(actionLabel(action, issue, kind), key)}</button>`;
 };
 const date = value => value ? new Date(value).toLocaleString('zh-CN', {hour12:false}) : '—';
 
@@ -38,9 +40,10 @@ export function bodyShortcut(root, event) {
   if (event.repeat || !/^[a-z]$/i.test(event.key)) return false;
   const buttons = [...root.querySelectorAll(`[data-body-key="${event.key.toUpperCase()}"]:not(:disabled)`)];
   if (!buttons.length) return false;
-  const target = buttons.includes(event.target) ? event.target : buttons[0];
+  const readability = buttons.find(b => confirmsReadability(b.dataset.bodyAction, b.dataset.bodyIssue));
+  const target = buttons.includes(event.target) ? event.target : readability || buttons[0];
   target.focus({preventScroll:true});
-  if (buttons.length === 1 || target === event.target) target.click();
+  if (buttons.length === 1 || target === event.target || target === readability) target.click();
   return true;
 }
 
@@ -84,8 +87,9 @@ export function bindHealth(root, act, openPage) {
   }
   for (const b of root.querySelectorAll('[data-body-action]')) {
     const {bodyAction: action, bodyIssue: issue} = b.dataset;
+    const twoStep = requiresSecondPress(action, issue);
     on(b, () => {
-      if (isConfirm(action) && selected !== b) {
+      if (twoStep && selected !== b) {
         clearSelection();
         selected = b;
         b.classList.add('btn-primary');
@@ -97,7 +101,7 @@ export function bindHealth(root, act, openPage) {
       clearSelection();
       return act(action, issue);
     });
-    if (isConfirm(action)) b.addEventListener('keydown', event => {
+    if (twoStep) b.addEventListener('keydown', event => {
       if (event.key === 'Escape' && selected === b) clearSelection();
     });
   }

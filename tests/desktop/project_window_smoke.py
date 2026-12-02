@@ -207,7 +207,7 @@ def synthetic(ui,desk,tmp,provider):
     ui.wait("document.querySelector('[data-edit=X11]')?.textContent.includes('演示条款调整')")
     ui.click('[data-view=intake]')
     ui.wait("document.querySelector('.stat-val')?.textContent==='1'")
-    ui.wait("document.querySelector('#bgTaskText').textContent==='Downloads 正在监听'")
+    assert ui.js("!document.querySelector('#bgTaskText') && !document.querySelector('#scansciBtn')")
     downloads=Path.home()/"Downloads"
     name="LS-验收-"+uuid.uuid4().hex[:12]
     partial=downloads/(name+".pdf.part")

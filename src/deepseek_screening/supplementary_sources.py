@@ -150,13 +150,26 @@ class _Anchors(HTMLParser):
             self.current = None
 
 
-def _xml_items(raw, record, pmcid):
+def _xml_article(raw):
     if b'<!ENTITY' in raw.upper():
         raise ValueError('XML包含不支持的实体')
     root = ET.fromstring(raw)
-    local = lambda tag: tag.rsplit('}', 1)[-1]
-    if local(root.tag) != 'article':
+    if root.tag.rsplit('}', 1)[-1] == 'pmc-articleset':
+        articles = root.findall('./{*}article')
+        if len(articles) != 1:
+            raise ValueError('PMC articleset 须含唯一的文章直接子节点')
+        return articles[0]
+    if root.tag.rsplit('}', 1)[-1] != 'article':
         raise ValueError('返回内容不是文章XML')
+    return root
+
+
+def _xml_items(raw, record, pmcid):
+    return _article_items(_xml_article(raw), record, pmcid)
+
+
+def _article_items(root, record, pmcid):
+    local = lambda tag: tag.rsplit('}', 1)[-1]
     ids = {}
     for node in root.iter():
         if local(node.tag) == 'article-id':

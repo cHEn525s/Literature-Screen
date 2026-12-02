@@ -123,10 +123,8 @@ export class SettingsPage {
         el('apiKeyInp').value = '';
       }
       this.updateKey();
-      if (data.scansci_path === current.scansci_path) {
-        this.state.diagnostics = result.diagnostics;
-        this.updateDiagnostics(result.diagnostics);
-      }
+      this.state.diagnostics = result.diagnostics;
+      this.updateDiagnostics(result.diagnostics);
     }).catch(error => toast('配置未保存。' + error.message));
   }
 
@@ -188,16 +186,11 @@ export class SettingsPage {
   updateWatch() {
     el('dlWatchLabel').textContent = this.cfg.downloads_watch ? '已开启' : '已暂停';
     el('watchDirHint').textContent = this.cfg.downloads_dir || '系统 Downloads 目录 · 确认后归入当前项目';
-    el('bgTaskText').textContent = this.cfg.downloads_watch ? 'Downloads 等待项目' : 'Downloads 监听已暂停';
   }
 
   updateDiagnostics(diag) {
     status(el('coreState'), diag.pdf.ok ? 'ok' : 'warn', diag.pdf.ok ? '核心功能就绪' : 'PDF 引擎待配置');
     el('coreState').title = diag.pdf.detail;
-    const labels = {unconfigured: ['neutral', '未配置'], configured: ['ok', '路径可用'], missing: ['warn', '路径失效']};
-    status(el('scansciState'), ...labels[diag.scansci]);
-    el('scansciDetail').textContent = this.cfg.scansci_path || '用于机构渠道自动补缺，未配置时不影响其余功能';
-    el('toggleScansciBtn').textContent = this.cfg.scansci_path ? '断开' : '配置路径';
   }
 
   updateLedger(ledger) {
@@ -324,16 +317,6 @@ export class SettingsPage {
       try {
         const dir = await native('pick_directory');
         if (dir) { this.cfg.downloads_dir = dir; this.updateWatch(); this.save(); }
-      } catch (error) { toast(error.message); }
-    };
-    el('toggleScansciBtn').onclick = async () => {
-      try {
-        const files = this.cfg.scansci_path ? [''] : await native('pick_files', false);
-        if (!files.length) return;
-        this.cfg.scansci_path = files[0];
-        if (!this.state.initialized) toast('完成工作区引导后将保存路径。');
-        else this.save();
-        el('scansciDetail').textContent = this.cfg.scansci_path || '未配置';
       } catch (error) { toast(error.message); }
     };
     el('testApiBtn').onclick = () => this.probe(false);

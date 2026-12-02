@@ -151,8 +151,7 @@ def exercise(window, phase, profile, output, provider):
     assert js("document.documentElement.scrollWidth === window.innerWidth")
     capture("设置与环境诊断.png")
 
-    click("toggleScansciBtn")
-    cancel_own_dialog()
+    assert js("!document.getElementById('toggleScansciBtn')")
     change("providerSel", "custom")
     change("baseUrlInp", f"http://127.0.0.1:{provider.server_port}/v1")
     change("apiKeyInp", "local-smoke-only")

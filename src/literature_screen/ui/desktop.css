@@ -19,7 +19,6 @@ div.field .input { font-weight: 400; }
 .rates { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
 .rates label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
 .right-cards { display: flex; flex-direction: column; gap: 16px; }
-#bgTaskDot { background: var(--text-muted); }
 .nav-item:disabled, .project-switcher select:disabled { color: var(--text-muted); cursor: default; }
 .nav-item:disabled:hover { background: transparent; }
 .key-clear { border: 0; background: transparent; padding: 0; color: var(--brand); font-size: 11.5px; font-weight: 400; }
@@ -54,7 +53,6 @@ div.field .input { font-weight: 400; }
 .delivery-issues .check-row { justify-content: flex-start; }
 .delivery-sample td { overflow-wrap: anywhere; }
 .modal-body textarea { min-height: 100px; resize: vertical; }
-#bgTaskDot.listening { background: var(--ok); }
 @media (max-width: 1000px) {
   .intake-table .action-col { width: 118px !important; }
   .card-head { flex-wrap: wrap; }

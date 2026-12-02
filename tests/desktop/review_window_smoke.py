@@ -16,7 +16,7 @@ from unittest.mock import patch
 import webview
 from PIL import Image
 from deepseek_screening.common import read, write
-from literature_screen import desktop_shell
+from literature_screen import body_health, desktop_shell, litdesk_importer
 from literature_screen.projects import ProjectRegistry, file_digest
 from literature_screen.workspace import DesktopWorkspace
 from project_window_smoke import Window, FixtureProvider
@@ -44,6 +44,8 @@ def press(ui, key, ctrl=False):
     from System import Func, Object
     control = ui.window.native.browser.webview
     name,vkey = {"1":("Digit1",49),"2":("Digit2",50),"3":("Digit3",51),"j":("KeyJ",74),"k":("KeyK",75),
+                 "c":("KeyC",67),
+                 " ":("Space",32),"p":("KeyP",80),"ArrowDown":("ArrowDown",40),"ArrowUp":("ArrowUp",38),
                  "z":("KeyZ",90),"Enter":("Enter",13),"Escape":("Escape",27)}[key]
     for kind in ("keyDown","keyUp"):
         payload = json.dumps({"type":kind,"key":key,"code":name,"windowsVirtualKeyCode":vkey,"modifiers":2 if ctrl else 0})
@@ -188,11 +190,33 @@ def synthetic(ui, ws, temp, provider):
     assert first["current"]["state"]=="include" and actions==[("decide","exclude"),("undo","unreviewed"),("decide","pending")]
     assert second["current"]["sync_note"] and second["current"]["note"]=="演示项目人工待核"
     assert provider.calls==2
+    ui.click('#queueChips [data-filter=all]')
+    ui.click('[data-sid="demo-4"]')
+    font_confirm = f'[data-body-issue="{body_health.FONT}"][data-body-key="C"]'
+    ui.wait("document.querySelector(" + json.dumps(font_confirm) + ")")
+    ui.js("""window.bodyHealthPosts = 0;
+      const fetchRequest = window.fetch.bind(window);
+      window.fetch = (path, options) => {
+        if (path.endsWith('/body-health') && options?.method === 'POST') ++bodyHealthPosts;
+        return fetchRequest(path, options);
+      };
+      document.querySelector('#noteInput').focus();""")
+    press(ui,"c")
+    assert ui.js("bodyHealthPosts") == 0
+    ui.js("document.activeElement.blur()")
+    press(ui,"c")
+    ui.wait("document.querySelector('#evidence').textContent.includes('正文已复核，可用于 AI 初筛')")
+    assert ui.js("bodyHealthPosts") == 1
+    fourth = reopened.review.detail("demo-4")
+    confirmations = [event for event in fourth["body_health"]["history"] if event["action"]=="confirm"]
+    assert len(confirmations)==1 and confirmations[0]["issues"]==[body_health.FONT]
+    assert fourth["body_health"]["ai_eligible"]
     result={"renderer":ui.window.gui.renderer, "model_endpoint":"localhost fixture", "model_requests":provider.calls,
             "pdf_highlight_page":2, "preselected_tags":["X02"],"keys":["1","2","Enter","Ctrl+Z","2","Esc","J","K","3"],
             "persisted_states":[first["current"],second["current"]],"second_record_history":actions,
             "budget_stop":read(ws.project/"screening/ai-run.json"),"project_id":ws.project_id,
             "project_folder":ws.project.name,"reload_verified":True,"javascript_errors":errors_before_reload + ui.js("window.m2Errors || []")}
+    result["font_review_single_key"] = {"key":"C","requests":1,"saved_confirmation":confirmations[0]["issues"][0]}
     assert not result["javascript_errors"]
     write(ws.directory("outputs/里程碑3验收")/"真机裁决回执.json",result,immutable=False)
     return result
@@ -216,6 +240,9 @@ def run(args, temp):
             reg=ProjectRegistry(desk.root)
             ws=reg.workspace(reg.create("里程碑3裁决演示","multi-rct-v1")["project_id"])
             sample.populate(ws,ws.directory("inputs/演示原件"))
+            row = ws.review.base("demo-4")
+            encoding = sample.make_pdf(temp/"encoding.pdf",row["title"],row["doi"],"Proportion was /H1234 12.")
+            litdesk_importer.import_pdfs(ws,[encoding],"demo-4")
         start = webview.start
         def observe():
             window=webview.windows[0]

@@ -25,7 +25,8 @@ ASSETS = {f"literature_screen/ui/{p.name}" for p in (STATIC/"ui").iterdir()
           if p.suffix in {".html", ".css", ".js", ".png"}}
 ASSETS.update({"literature_screen/providers.json", "literature_screen/resources/lung-rct-v1.yaml",
                "literature_screen/resources/multi-rct-v1.yaml", "literature_screen/resources/config/body_matching.yaml",
-               "literature_screen/resources/app-icon.ico",
+               "literature_screen/resources/app-icon.ico", "literature_screen/resources/handoff-v1.schema.json",
+               "literature_screen/resources/body-clue-rules.json",
                "tools/local_attachment_ocr.ps1", "tools/scansci_supplementary_worker.py"})
 CHANNEL_ASSET = "literature_screen/resources/release-channel.json"
 SECRET = re.compile(

@@ -3,7 +3,7 @@ import {api, el, native, optionsFor, status, toast} from './client.js';
 const introduction = [
   '选择用于保存文献项目、PDF 与交付包的工作区目录（与程序文件分离）。',
   '填写 API Key 后可点击「测试连通并拉取模型」获取该接口可用模型。',
-  '可选加速环境自检：不配置 ScanSci 也可完整使用导入、筛查与导出功能。'
+  '核对本机 PDF 渲染与文本引擎。'
 ];
 
 const stepBodies = [
@@ -11,8 +11,7 @@ const stepBodies = [
   '<label class="field">服务商<input class="input" id="obProvider" readonly></label>' +
     '<label class="field">API Key<input class="input" id="obKey" type="password" autocomplete="off" spellcheck="false"></label>' +
     '<div class="row-actions"><button class="btn btn-sm" id="obTestApi">测试连通并拉取模型</button><span class="status-dot neutral" id="obTestState">尚未测试</span></div>',
-  '<div class="diag-row"><div><strong>PDF 渲染与文本引擎</strong><div class="hint" id="obPdfDetail"></div></div><span id="obPdf"></span></div>' +
-    '<div class="diag-row"><div><strong>ScanSci 插件（可选）</strong><div class="hint" id="obScanDetail"></div></div><span id="obScan"></span></div>'
+  '<div class="diag-row"><div><strong>PDF 渲染与文本引擎</strong><div class="hint" id="obPdfDetail"></div></div><span id="obPdf"></span></div>'
 ];
 
 export function openWizard(page, apply, selectedPath) {
@@ -154,12 +153,8 @@ export function openWizard(page, apply, selectedPath) {
       el('obKey').focus();
     } else {
       const diag = page.state.diagnostics;
-      const scan = diag.scansci;
       el('obPdfDetail').textContent = diag.pdf.detail;
       status(el('obPdf'), diag.pdf.ok ? 'ok' : 'warn', diag.pdf.ok ? '正常' : '待配置');
-      el('obScanDetail').textContent = draft.scansci_path || '未检测到，可稍后在设置中开启';
-      status(el('obScan'), scan === 'configured' ? 'ok' : 'neutral',
-        {configured: '路径可用', unconfigured: '未配置', missing: '路径失效'}[scan]);
       el('obForward').focus();
     }
   }

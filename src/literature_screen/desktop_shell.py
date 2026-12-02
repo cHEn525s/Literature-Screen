@@ -17,7 +17,7 @@ from .workspace import APP_NAME, DesktopWorkspace
 WINDOW_TITLE = "Literature-Screen · 文献筛查台"
 APP_ICON = Path(__file__).with_name("resources") / "app-icon.ico"
 DOCUMENT_TYPES = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".yaml", ".zip",
-                  ".pptx", ".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+                  ".doc", ".xls", ".ppt", ".rtf", ".pptx", ".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 
 
 @contextmanager
@@ -97,7 +97,7 @@ class NativeBridge:
         import re
         import webview
         valid_zip = bool(re.fullmatch(r"外部验证包_[A-Za-z0-9_.-]{1,80}\.zip", str(name or "")))
-        if name not in {"项目规则.yaml", "缺失PDF清单.xlsx"} and not valid_zip:
+        if name not in {"项目规则.yaml", "缺失PDF清单.xlsx", "补充材料待补清单.json"} and not valid_zip:
             raise ValueError("导出文件类型无效。")
         chosen = self._local_window().create_file_dialog(webview.FileDialog.SAVE, save_filename=name)
         if not chosen:

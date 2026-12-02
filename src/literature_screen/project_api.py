@@ -254,9 +254,18 @@ class ProjectAPI:
             settings = self.desktop.snapshot()["settings"]
             if sub == "supplements" and method == "GET":
                 return center.list(query, settings["scansci_path"])
+            if sub == "supplements/missing.json" and method == "GET":
+                return center.missing_queue(query)
+            if method == "GET" and sub in ("supplements/file/preview", "supplements/file/page", "supplements/file/path"):
+                from .supplement_preview import attachment_view
+                return attachment_view(center, query, sub.rsplit("/", 1)[1])
             if method != "POST":
                 raise LookupError
             action = sub.removeprefix("supplements/")
+            if action in ("handoff/preview", "handoff/import"):
+                from .supplement_handoff import transact
+                with exclusive(ws):
+                    return transact(ws, body, confirm=action == "handoff/import")
             if action in ("detect", "fetch"):
                 return center.start(action, body, settings)
             if action == "detect/pause":

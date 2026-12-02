@@ -115,6 +115,11 @@ def detect(ws, row):
                     data["resolutions"].setdefault(key, {"hashes": [f["sha256"]]})
         if data.get("probes"):
             data.setdefault("probe_history", []).append({"checked_at": data["checked_at"], "probes": data["probes"]})
+        for key, old in data["channels"].items():
+            if old.get("handoff_package") and (channels[key]["state"] == "unknown" or
+                    (old["state"] == "found" and channels[key]["state"] == "miss") or
+                    (old.get("verified_empty") and channels[key]["state"] == "miss")):
+                channels[key] = old
         data.update(channels=channels, references=list(known.values()), publisher_url=previous_url,
                     pmcid=pmcid or data.get("pmcid", ""), checked_at=now(),
                     probes=[{k: v for k, v in entry.items() if k != "error"} for entry in log])

@@ -1,13 +1,13 @@
 # Literature-Screen 常见问题
 
-适用于 Windows 客户端 1.2.0。下面按界面上看到的现象查找。[完整图文手册](user-guide.md) · [Windows 安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
+适用于 Windows 客户端 1.3.0。下面按界面上看到的现象查找。[完整图文手册](user-guide.md) · [Windows 安装入口](https://github.com/cHEn525s/Literature-Screen/releases/latest)
 
 ## 安装、更新和项目
 
 | 我看到什么 | 怎样处理 |
 | --- | --- |
 | GitHub 下载页同时有 EXE、`latest.json` 和 Source code | 展开 **Assets**，运行文件名以 `Literature-Screen-Setup-` 开头的 `.exe`。`latest.json` 是客户端用来检查版本的清单。Source code 提供该版本的源码归档。[最新版安装文件与校验值](https://github.com/cHEn525s/Literature-Screen/releases/latest) |
-| Windows 显示「未知发布者」 | 1.2.0 安装包未签名。核对发布页的文件名和 SHA-256。如果设备策略禁止运行未签名程序，请联系设备管理员确认可用的安装方式。 |
+| Windows 显示「未知发布者」 | 1.3.0 安装包未签名。核对发布页的文件名和 SHA-256。如果设备策略禁止运行未签名程序，请联系设备管理员确认可用的安装方式。 |
 | 「软件版本与更新」提示没有发布源，或检查失败 | 先用浏览器打开官方发布清单，确认能看到或下载 JSON。再对照图文手册核对第一栏的完整地址，手动更新渠道的证书栏留空。若网络暂时无法读取清单，可直接从 Releases 下载。[官方发布清单](https://github.com/cHEn525s/Literature-Screen/releases/latest/download/latest.json) · [发布源填写图](user-guide.md#update-source) |
 | 安装或换电脑后，左上角显示「暂无项目」 | 在「设置与环境诊断」核对工作区路径。用「工作区目录 → 更改…」选择原工作区的顶层目录，再用项目下拉框选原批次。如果在迁移，先确认复制的目录含 `settings.json` 和 `projects`。[工作区与备份](user-guide.md#settings) |
 
@@ -29,7 +29,7 @@
 | 我看到什么 | 怎样处理 |
 | --- | --- |
 | 模型连不上，或批量任务提前停止 | 在设置中核对服务商、Base URL、模型 ID 和该接口的 Key，再点「测试连通」。任务详情会说明是否已到篇数上限、下一篇超预算或有请求失败。修正配置后可按提示重试失败篇。已经发出的请求仍可能有费用，事后可对照服务商账单。[批量运行与费用](user-guide.md#batch-ai) |
-| 附件中心没有我正在看的那篇 | 默认范围是已纳入文献。若该篇裁决是「待核实」，勾「同时查看待核实文献」，再检查左侧筛选。只在 Europe PMC 查无线索时，还可以从正文和出版社核对。[补充材料工作流](user-guide.md#supplements) |
-| 已下载文件，仍提示「待判读」或「待人工补齐」 | 前者要判读内容，用「保留／跳过」确认实际结果、混合结果或非结果。后者要查具体缺件，有对应文件时用「补传此项」。一篇可以同时有已取得文件和仍缺的一项。[分类按钮图解](user-guide.md#supplements) |
+| 补充材料中心没有我正在看的那篇 | 默认范围是已纳入文献。若该篇裁决是「待核实」，勾「同时查看待核实文献」，再检查左侧筛选。[补充材料工作流](user-guide.md#supplements) |
+| 已导入附件，文献仍显示「待补齐」或「待复核」 | 「待补齐」的文献还有缺件，可用「补传此项」接收对应文件，或登记未取得原因。「待复核」可用 `Space` 查看原件，按 `1` 保留或 `2` 跳过。[附件审阅与缺件处理](user-guide.md#supplements) |
 | 回填预览定位到另一张表或不合适的列 | 在「选择回填位置」填本批工作表和目标列，点「查看预览」核对单元格。交接包只有缺件题录时，绑定完整原始 Excel。来源记录号重复、书目冲突或仅覆盖部分记录时，先核对原始清单和所选工作表。[回填位置与绑定](user-guide.md#delivery) |
 | 「导出交付 ZIP」变灰，或已导出的版本显示「已打包待提交」 | 按钮变灰时展开「查看待处理记录」，按来源记录号修正，再「重新对账」。已打包的版本可以先「打开 ZIP」核对。实际发给接收方后，在对应版本点「登记已实际提交」。[四项检查与交付步骤](user-guide.md#delivery) |

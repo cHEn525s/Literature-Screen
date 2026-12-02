@@ -21,7 +21,7 @@ flowchart TD
     B --> D["按需运行 AI 初筛"]
     D --> C
     C --> E["保存人工裁决"]
-    E -->|纳入| F["核查、补齐和判读附件"]
+    E -->|纳入| F["导入与复核附件"]
     E -->|排除或待核实，写明理由| G["对账 · 预览 Excel 回填"]
     F --> G
     G --> H["导出 ZIP · 发出后登记"]
@@ -35,7 +35,7 @@ flowchart TD
 | 查看各阶段还剩多少篇，优先核对 AI 的排除建议 | 筛查与裁决台 → 待人工裁决 | [队列分组、计数和搜索](docs/user-guide.md#review-queues) |
 | 集中处理无法可靠提取文字的 PDF，再把逐页证据导回系统 | 筛查与裁决台 → 外部 AI 判读 | [导出判读包、导入答复和核对引文](docs/user-guide.md#external-review) |
 | 用 AI 辅助筛查一篇或一批，管理范围与费用 | 筛查与裁决台 | [批量设置、暂停和重试](docs/user-guide.md#batch-ai) |
-| 查一篇的补充材料，区分结果、混合文件和纯方案 | 补充材料中心 | [查线索、补件、判断哪些文件交付](docs/user-guide.md#supplements) |
+| 导出待补清单，导入外部交接包，复核补充材料 | 补充材料中心 | [交接包导入、AI 预审和快捷键裁决](docs/user-guide.md#supplements) |
 | 把结论写回 Excel，发给接收方 | 交付与导出 | [查看未通过项、选回填列、打包和登记](docs/user-guide.md#delivery) |
 | 换工作区、设置模型或检查客户端更新 | 设置与环境诊断 | [模型与工作区](docs/user-guide.md#settings) · [检查更新与覆盖安装](docs/user-guide.md#updates) |
 

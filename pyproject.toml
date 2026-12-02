@@ -17,7 +17,7 @@ desktop-build = ["PyInstaller==6.16.0; sys_platform == 'win32'"]
 desktop = ["pywebview==6.2.1; sys_platform == 'win32'", "httpx==0.28.1"]
 
 [tool.setuptools.package-data]
-literature_screen = ["providers.json", "resources/*.yaml", "resources/config/*.yaml", "ui/*.css", "ui/*.html", "ui/*.js"]
+literature_screen = ["providers.json", "resources/*.yaml", "resources/handoff*.json", "resources/body-clue-rules.json", "resources/config/*.yaml", "ui/*.css", "ui/*.html", "ui/*.js"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,4 +1,5 @@
-"""Project-scoped four-step supplementary workflow and background receipts."""
+"""Project-scoped supplement review, exports and background receipts."""
+import json
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -9,8 +10,25 @@ from deepseek_screening.common import now, read, write
 from deepseek_screening.download_adapters import ScanSciSupplementarySession
 from deepseek_screening.state_store import StateStore
 from . import supplement_acquisition as acquisition, supplement_ai as ai
-from .supplement_store import (FILTERS, REASONS, classify_file, dossier, eligible, mark_missing,
-                               missing, projection, receive, selected_rows)
+from .supplement_preview import verified_attachment_path
+from .supplement_store import (FILTERS, IGNORED_GAP, QUEUE_BUCKETS, REASONS, apply_file_review, classify_file,
+                               dossier, eligible, high_confidence, mark_missing, missing, projection, receive,
+                               save, selected_rows)
+
+
+def file_details(ws, row):
+    files = []
+    for item in row["files"]:
+        path = (ws.project / item["path"]).resolve()
+        size = None
+        if path.is_relative_to(ws.project.resolve()):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                pass
+        files.append({**item, "size": size, "high_confidence": high_confidence(item),
+                      "reference_label": row["reference_labels"].get(item["sha256"], "")})
+    return {**row, "files": files}
 
 
 class SupplementCenter:
@@ -70,6 +88,16 @@ class SupplementCenter:
             self.stop_classification.set()
         self.requests.wake()
 
+    def missing_queue(self, query):
+        fields = ("source_id", "doi", "pmid", "pmcid", "title")
+        result = []
+        with self.ws.lock:
+            for record in selected_rows(self.ws, query):
+                item = projection(self.ws, record, dossier(self.ws, record["source_id"]))
+                if item["bucket"] in ("unchecked", "incomplete"):
+                    result.append({key: item[key] or "" for key in fields})
+        return (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
     def list(self, query, scansci_path):
         with self.ws.lock:
             items = [projection(self.ws, r, dossier(self.ws, r["source_id"])) for r in selected_rows(self.ws, query)]
@@ -79,9 +107,41 @@ class SupplementCenter:
             if bucket not in ("all", *FILTERS):
                 raise ValueError("未知附件筛选条件。")
             rows = [it for it in items if bucket == "all" or bucket in it["states"]]
+            bucket_counts = {key: sum(it["bucket"] == key for it in items) for key in QUEUE_BUCKETS}
+            queue = query.get("bucket", "all")
+            if queue not in ("all", *QUEUE_BUCKETS):
+                raise ValueError("未知文献分类。")
+            if "bucket" in query:
+                rows = [it for it in items if queue == "all" or it["bucket"] == queue]
+            if query.get("lane") == "manual" and queue == "incomplete":
+                rows = [it for it in rows if "detected" not in it["states"]]
+            auto_count = sum(it["bucket"] == "incomplete" and "detected" in it["states"] for it in items)
+            files = [f for row in items for f in row["files"]]
+            progress = {"received": sum(bool(it["files"]) for it in items), "total_files": len(files),
+                        "pending_review": sum(it["review_count"] for it in items),
+                        "kept": sum(f.get("classification_origin") == "manual"
+                                    and f["classification"] in ("results", "mixed") for f in files),
+                        "pending_ai": sum(f["classification"] == "pending" for f in files)}
+            focus = None
+            after = query.get("next_review_after")
+            if after:
+                start = next((i + 1 for i, it in enumerate(items) if it["source_id"] == after), 0)
+                following = items[start:] + items[:start]
+                focus = next((it for it in following if it["bucket"] == "review" and it["source_id"] != after), None)
+                if focus and focus not in rows:
+                    queue = "review"
+                    rows = [it for it in items if it["bucket"] == queue]
             limit = max(1, min(100, int(query.get("limit", 40))))
             offset = min(max(0, int(query.get("offset", 0))), max(0, (len(rows)-1)//limit*limit))
-            return {"rows": rows[offset:offset+limit], "count": len(rows), "counts": counts, "offset": offset,
+            anchor = (focus or {}).get("source_id") or query.get("anchor")
+            if anchor:
+                offset = next((i // limit * limit for i, it in enumerate(rows)
+                               if it["source_id"] == anchor), offset)
+            return {"bucket_counts": bucket_counts, "auto_count": auto_count,
+                    "progress": progress, "bucket": queue,
+                    "review_files": sum(it["pending_files"] for it in items if it["bucket"] == "review"), "focus_id": focus["source_id"] if focus else None,
+                    "rows": [file_details(self.ws, row) for row in rows[offset:offset+limit]],
+                    "count": len(rows), "counts": counts, "offset": offset,
                     "job": self.status(), "reasons": REASONS, "scansci": bool(scansci_path and Path(scansci_path).is_file())}
 
     def configure_session(self, path):
@@ -99,6 +159,14 @@ class SupplementCenter:
                     or not (ws.project / "project.json").is_file()):
                 raise ValueError("项目任务正在运行或项目已关闭。")
             rows = selected_rows(ws, body)
+            if body.get("queue_scope") is True:
+                targets = []
+                for row in rows:
+                    projected = projection(ws, row, dossier(ws, row["source_id"]))
+                    if ((kind == "detect" and projected["bucket"] == "unchecked")
+                            or (kind == "fetch" and "detected" in projected["states"])):
+                        targets.append(row)
+                rows = targets
             if kind == "fetch" and body.get("source_ids") is None:
                 rows = [r for r in rows if any(not g.get("reason") for g in missing(dossier(ws, r["source_id"])))]
             scope_pending = body.get("include_pending", True) in (True, "true", "1")
@@ -244,6 +312,10 @@ class SupplementCenter:
             raise ValueError("该篇未进入补充材料队列。")
         if action == "upload":
             return receive(ws, sid, Path(body["path"]), "人工补传", body.get("reference"))
+        if action == "ignore-gaps":
+            return self.ignore_gaps(sid, body.get("references"))
+        if action == "classify/adopt":
+            return self.adopt(sid)
         if action == "obtainability":
             mark_missing(ws, sid, body.get("reference", "article"), body.get("reason"))
         elif action == "classify/override":
@@ -255,4 +327,39 @@ class SupplementCenter:
         else:
             raise LookupError
         return {"saved": True}
+
+    def ignore_gaps(self, sid, references):
+        if not isinstance(references, list) or not references or not all(isinstance(key, str) for key in references):
+            raise ValueError("请选择本篇仍待补齐的缺件。")
+        ws = self.ws
+        with ws.lock:
+            data = dossier(ws, sid)
+            open_keys = [gap["key"] for gap in missing(data) if not gap.get("reason")]
+            if not open_keys:
+                return {"ignored": 0}
+            if set(open_keys) != set(references):
+                raise ValueError("缺件已变化，请刷新后确认。")
+            stamp = now()
+            for key in open_keys:
+                data["resolutions"][key] = {"reason": IGNORED_GAP, "at": stamp}
+            data.setdefault("gap_reviews", []).append({"action": "ignore", "references": open_keys, "at": stamp})
+            save(ws, data)
+            return {"ignored": len(open_keys)}
+
+    def adopt(self, sid):
+        ws = self.ws
+        with ws.lock:
+            data = dossier(ws, sid)
+            suggestions = [f for f in data["files"] if high_confidence(f)]
+            for item in suggestions:
+                verified_attachment_path(ws, item)
+            stamp = now()
+            for item in suggestions:
+                evidence = {key: item[key] for key in ("run_id", "rules_sha256", "classified_at") if key in item}
+                apply_file_review(item, {"classification": item["classification"], "classification_origin": "manual",
+                                         "classified_at": stamp, "classification_evidence": "人工采纳 AI 建议",
+                                         "adopted_ai": evidence})
+            if suggestions:
+                save(ws, data)
+            return {"adopted": [item["sha256"] for item in suggestions]}
 

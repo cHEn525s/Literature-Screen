@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 GITHUB_RELEASES_URL = "https://github.com/cHEn525s/Literature-Screen/releases"
 _channel_path = Path(__file__).with_name("resources") / "release-channel.json"
 _channel = json.loads(_channel_path.read_text(encoding="utf-8")) if _channel_path.is_file() else {}

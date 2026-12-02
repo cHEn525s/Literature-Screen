@@ -27,7 +27,7 @@ def undoable(events):
 
 class ReviewStore:
     def __init__(self, ws):
-        from .supplement_store import default_fields, workflow_state
+        from .supplement_store import default_fields, projection_key
 
         self.ws = ws
         self.version = 0
@@ -37,8 +37,7 @@ class ReviewStore:
         self.supplement_states = {}
         for path in (ws.project / "supplementary/records").glob("*.json"):
             data = default_fields(read(path))
-            self.supplement_states[path.stem] = (workflow_state(data)[0],
-                data.get("channels", {}).get("body", {}).get("pdf_sha256"))
+            self.supplement_states[path.stem] = projection_key(data)
         for path in sorted((ws.project / "screening/decisions").glob("*/[0-9]*_*.json")):
             event = read(path)
             self.history.setdefault(event["source_id"], []).append(event)
@@ -85,9 +84,19 @@ class ReviewStore:
         events = self.history.get(sid)
         if events:
             value["decision_status"] = events[-1]["after"]["state"]
-        supp_status, checked_sha = self.supplement_states.get(sid, ("unchecked", None))
+        supp_status, checked_sha, publisher_identity = self.supplement_states.get(sid, ("unchecked", None, None))
+        if publisher_identity:
+            from .handoff_evidence import identity
+            try:
+                identity(row,publisher_identity)
+            except ValueError:
+                supp_status = "unchecked"
         if checked_sha is not None and checked_sha != value.get("pdf_sha256", ""):
-            supp_status = "unchecked"
+            if publisher_identity:
+                from .supplement_store import dossier, workflow_state
+                supp_status = workflow_state(dossier(self.ws,sid))[0]
+            else:
+                supp_status = "unchecked"
         value["supp_status"] = "skipped_excluded" if value.get("decision_status") == "exclude" else supp_status
         ai = self.ai.get(sid)
         if ai:

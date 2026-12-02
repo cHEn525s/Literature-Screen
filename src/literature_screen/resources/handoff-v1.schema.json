@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LS 外部补充材料交接 v1",
+  "oneOf": [{"$ref":"#/$defs/manifest"},{"$ref":"#/$defs/row"}],
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "properties": {
+        "doi": {"type":"string","minLength":1},
+        "pmid": {"type":"string","pattern":"^[1-9][0-9]*$"},
+        "pmcid": {"type":"string","pattern":"^PMC[0-9]+$"},
+        "title": {"type":"string","minLength":1}
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "schema": {"const":"literature-screen.supplement-handoff.v1"},
+        "package_id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "project_id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "created_at": {"type":"string","format":"date-time"},
+        "producer": {
+          "type": "object",
+          "properties": {"name":{"type":"string","minLength":1},"version":{"type":"string","minLength":1}},
+          "required": ["name","version"],
+          "additionalProperties": false
+        },
+        "scope": {"enum":["include","include+pending","ai_include"]},
+        "record_count": {"type":"integer","minimum":1},
+        "results_sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"}
+      },
+      "required": ["schema","package_id","project_id","created_at","producer","scope","record_count","results_sha256"],
+      "additionalProperties": false
+    },
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "bytes": {"type":"integer","minimum":1},
+        "media_type": {"type":"string","minLength":1}
+      },
+      "required": ["sha256","bytes","media_type"],
+      "additionalProperties": false
+    },
+    "cdnResponse": {
+      "type":"object",
+      "properties":{
+        "pii":{"type":"string","pattern":"^S[A-Z0-9]{16}$"},
+        "identity_url":{"type":"string","format":"uri","pattern":"^https://"},
+        "request_url":{"type":"string","format":"uri","pattern":"^https://"},
+        "final_url":{"type":"string","format":"uri","pattern":"^https://"},
+        "http_status":{"const":200},
+        "content_type":{"type":"string","minLength":1},
+        "content_disposition":{"type":["string","null"]},
+        "file_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}
+      },
+      "required":["identity_url","request_url","final_url","http_status","content_type","content_disposition","file_sha256"],
+      "additionalProperties":false
+    },
+    "route": {
+      "type": "object",
+      "properties": {
+        "request_url": {"type":"string","format":"uri","pattern":"^https://"},
+        "final_url": {"type":"string","format":"uri","pattern":"^https://"},
+        "http_status": {"type":"integer","minimum":100,"maximum":599}
+      },
+      "required": ["request_url"],
+      "additionalProperties": false
+    },
+    "bodyMiss": {
+      "type": "object",
+      "properties": {
+        "pdf_sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "page_count": {"type":"integer","minimum":1},
+        "scanned_pages": {"type":"integer","minimum":1},
+        "text_digest": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "blocked": {"const":false},
+        "clue_rules_version": {"enum":["ls-body-clue-v1","ls-body-clue-v2-oncology"]},
+        "match_count": {"const":0}
+      },
+      "required": ["pdf_sha256","page_count","scanned_pages","text_digest","blocked","clue_rules_version","match_count"],
+      "additionalProperties": false
+    },
+    "epmcMetaMiss": {
+      "type": "object",
+      "properties": {"matched":{"$ref":"#/$defs/identity"},"unique_match":{"const":true},"has_suppl_flag":{"const":"N"}},
+      "required": ["matched","unique_match","has_suppl_flag"],
+      "additionalProperties": false
+    },
+    "epmcXmlMiss": {
+      "type": "object",
+      "properties": {
+        "matched": {"$ref":"#/$defs/identity"},
+        "pmcid": {"type":"string","pattern":"^PMC[0-9]+$"},
+        "metadata_probe_id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "complete": {"const":true},
+        "reference_count": {"const":0}
+      },
+      "required": ["matched","pmcid","metadata_probe_id","complete","reference_count"],
+      "additionalProperties": false
+    },
+    "pubMiss": {
+      "type": "object",
+      "properties": {
+        "matched": {"$ref":"#/$defs/identity"},
+        "identity_basis": {"enum":["doi","title"]},
+        "surface": {"enum":["publisher_article_fulltext","publisher_attachment_api"]},
+        "coverage": {"enum":["complete_attachment_inventory","explicit_none"]},
+        "unresolved_controls": {"const":0},
+        "reference_count": {"const":0}
+      },
+      "required": ["matched","identity_basis","surface","coverage","unresolved_controls","reference_count"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"identity_basis":{"const":"doi"}}},
+          "then": {"properties":{"matched":{"required":["doi"]}}},
+          "else": {"properties":{"matched":{"required":["title"]}}}
+        }
+      ]
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "channel": {"enum":["body","epmc","publisher","repository"]},
+        "method": {"enum":["body_scan","epmc_metadata","epmc_xml","epmc_package","publisher_api","publisher_html","publisher_cdn","repository_api","repository_html"]},
+        "checked_at": {"type":"string","format":"date-time"},
+        "parser_version": {"type":"string","minLength":1},
+        "outcome": {"enum":["found","miss","unknown","matched"]},
+        "route": {"$ref":"#/$defs/route"},
+        "evidence": {"type":"array","items":{"$ref":"#/$defs/artifact"},"minItems":1},
+        "detail": {"type":"string","minLength":1},
+        "facts": {"type":"object"}
+      },
+      "required": ["id","channel","method","checked_at","parser_version","outcome","facts"],
+      "additionalProperties": false,
+      "allOf": [
+        {"if":{"properties":{"channel":{"const":"body"}}},"then":{"properties":{"method":{"enum":["body_scan"]}}}},
+        {"if":{"properties":{"channel":{"const":"epmc"}}},"then":{"properties":{"method":{"enum":["epmc_metadata","epmc_xml","epmc_package"]}}}},
+        {"if":{"properties":{"channel":{"const":"publisher"}}},"then":{"properties":{"method":{"enum":["publisher_api","publisher_html","publisher_cdn"]}}}},
+        {"if":{"properties":{"channel":{"const":"repository"}}},"then":{"properties":{"method":{"enum":["repository_api","repository_html"]}}}},
+        {
+          "if": {
+            "properties": {"channel":{"enum":["publisher","epmc","repository"]},"outcome":{"enum":["miss","matched","found"]}},
+            "required": ["channel","outcome"]
+          },
+          "then": {
+            "required": ["route","evidence"],
+            "properties": {"route":{"required":["final_url","http_status"],"properties":{"http_status":{"type":"integer","minimum":200,"maximum":299}}}}
+          }
+        },
+        {"if":{"properties":{"method":{"enum":["publisher_cdn","epmc_package"]}}},"then":{"properties":{"outcome":{"enum":["found","unknown"]}}}},
+        {"if":{"properties":{"method":{"const":"publisher_cdn"},"outcome":{"const":"found"}}},"then":{"properties":{"route":{"properties":{"http_status":{"const":200}}},"evidence":{"minItems":2,"prefixItems":[{"properties":{"media_type":{"const":"application/json"}}}]}}}},
+        {"if":{"properties":{"outcome":{"const":"unknown"}},"required":["outcome"]},"then":{"required":["detail"]}},
+        {
+          "if": {"properties":{"outcome":{"const":"matched"}},"required":["outcome"]},
+          "then": {
+            "properties": {
+              "method": {"const":"epmc_metadata"},
+              "channel": {"const":"epmc"},
+              "facts": {
+                "type": "object",
+                "properties": {"matched":{"$ref":"#/$defs/identity"},"unique_match":{"const":true},"has_suppl_flag":{"enum":["Y","N","unknown"]}},
+                "required": ["matched","unique_match","has_suppl_flag"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"channel":{"const":"body"},"outcome":{"const":"found"}},"required":["channel","outcome"]},
+          "then": {
+            "properties": {
+              "method": {"const":"body_scan"},
+              "facts": {
+                "type": "object",
+                "properties": {
+                  "pdf_sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+                  "page": {"type":"integer","minimum":1},
+                  "locator": {"type":"string","minLength":1},
+                  "quote": {"type":"string","minLength":1},
+                  "clue_rules_version": {"enum":["ls-body-clue-v1","ls-body-clue-v2-oncology"]}
+                },
+                "required": ["pdf_sha256","page","locator","quote","clue_rules_version"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"channel":{"const":"body"},"outcome":{"const":"miss"}},"required":["channel","outcome"]},
+          "then": {"properties":{"method":{"const":"body_scan"},"facts":{"$ref":"#/$defs/bodyMiss"}}}
+        },
+        {
+          "if": {"properties":{"channel":{"const":"epmc"},"outcome":{"const":"miss"}},"required":["channel","outcome"]},
+          "then": {
+            "oneOf": [
+              {"properties":{"method":{"const":"epmc_metadata"},"facts":{"$ref":"#/$defs/epmcMetaMiss"}}},
+              {"properties":{"method":{"const":"epmc_xml"},"facts":{"$ref":"#/$defs/epmcXmlMiss"}}}
+            ]
+          }
+        },
+        {
+          "if": {"properties":{"channel":{"const":"publisher"},"outcome":{"const":"miss"}},"required":["channel","outcome"]},
+          "then": {"properties":{"method":{"enum":["publisher_html","publisher_api"]},"facts":{"$ref":"#/$defs/pubMiss"}}}
+        },
+        {
+          "if": {"properties":{"channel":{"const":"repository"}},"required":["channel"]},
+          "then": {"properties":{"outcome":{"enum":["found","unknown"]}}}
+        },
+        {
+          "if": {"properties":{"channel":{"enum":["epmc","publisher","repository"]},"outcome":{"const":"found"}},"required":["channel","outcome"]},
+          "then": {
+            "properties": {
+              "facts": {
+                "type": "object",
+                "properties": {
+                  "matched": {"$ref":"#/$defs/identity"},
+                  "locator": {"type":"string","minLength":1},
+                  "label": {"type":"string","minLength":1},
+                  "has_suppl_flag": {"const":"Y"}
+                },
+                "required": ["matched","locator","label"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"method":{"const":"publisher_api"},"outcome":{"const":"miss"}},"required":["method","outcome"]},
+          "then": {"properties":{"facts":{"properties":{"surface":{"const":"publisher_attachment_api"}}}}}
+        },
+        {
+          "if": {"properties":{"method":{"const":"publisher_html"},"outcome":{"const":"miss"}},"required":["method","outcome"]},
+          "then": {"properties":{"facts":{"properties":{"surface":{"const":"publisher_article_fulltext"}}}}}
+        }
+      ]
+    },
+    "claim": {
+      "type": "object",
+      "properties": {
+        "state": {"enum":["found","miss","unknown"]},
+        "probe_ids": {"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},"uniqueItems":true,"minItems":1}
+      },
+      "required": ["state","probe_ids"],
+      "additionalProperties": false
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "channel": {"enum":["body","epmc","publisher","repository"]},
+        "name": {"type":"string","minLength":1},
+        "label": {"type":"string","minLength":1},
+        "page": {"type":"string","format":"uri","pattern":"^https://"},
+        "url": {"type":"string","format":"uri","pattern":"^https://"},
+        "package": {"type":"string","format":"uri","pattern":"^https://"},
+        "probe_ids": {"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},"uniqueItems":true,"minItems":1}
+      },
+      "required": ["id","channel","name","probe_ids"],
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "ref_id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},
+        "member": {"type":"string","minLength":1},
+        "member_sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"}
+      },
+      "required": ["ref_id"],
+      "additionalProperties": false,
+      "dependentRequired": {"member":["member_sha256"],"member_sha256":["member"]}
+    },
+    "file": {
+      "type": "object",
+      "properties": {
+        "sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "bytes": {"type":"integer","minimum":1},
+        "name": {"type":"string","minLength":1},
+        "probe_ids": {"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"},"uniqueItems":true,"minItems":1},
+        "bindings": {"type":"array","items":{"$ref":"#/$defs/binding"}}
+      },
+      "required": ["sha256","bytes","name","probe_ids","bindings"],
+      "additionalProperties": false
+    },
+    "row": {
+      "type": "object",
+      "properties": {
+        "source_id": {"type":"string","minLength":1},
+        "identity": {"$ref":"#/$defs/identity"},
+        "channels": {
+          "type": "object",
+          "properties": {"body":{"$ref":"#/$defs/claim"},"epmc":{"$ref":"#/$defs/claim"},"publisher":{"$ref":"#/$defs/claim"}},
+          "required": [],
+          "additionalProperties": false
+        },
+        "references": {"type":"array","items":{"$ref":"#/$defs/reference"}},
+        "files": {"type":"array","items":{"$ref":"#/$defs/file"}},
+        "probes": {"type":"array","items":{"$ref":"#/$defs/probe"},"minItems":1},
+        "pmcid": {"type":"string","pattern":"^PMC[0-9]+$"},
+        "publisher_url": {"type":"string","format":"uri","pattern":"^https://"}
+      },
+      "required": ["source_id","identity","channels","references","files","probes"],
+      "additionalProperties": false
+    }
+  }
+}

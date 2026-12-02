@@ -22,7 +22,8 @@ export async function renderIntake(ctx, state) {
   if (!ctx.alive()) return;
   const s = data.stats;
   ctx.count(s.total);
-  ctx.title('文献库与入库', '', '<button class="btn btn-sm" id="exportMissingBtn">↓ 导出缺失清单 (.xlsx)</button>');
+  ctx.title('文献库与入库', '<span class="hint" id="intakeJobStatus" role="status"></span>',
+    '<button class="btn btn-sm" id="exportMissingBtn">↓ 导出缺失清单 (.xlsx)</button>');
   const stat = (name, value, sub, tone) => `<div class="stat-card"><span class="stat-label">${name}</span>
     <span class="stat-val" ${tone ? `style="color:var(--${tone})"` : ''}>${fmt(value)}</span><span class="stat-sub">${sub}</span></div>`;
   const filters = [['missing','待补正文'],['anomaly','正文异常'],['unobtainable','无法取得'],['all','全部']];
@@ -37,8 +38,7 @@ export async function renderIntake(ctx, state) {
     <div class="import-hero"><div class="dropzone primary-dz"><div class="field-head"><strong>导入 Literature-Desk 交付包</strong><span class="pill pill-brand">推荐</span></div>
       <p>选择交付目录，自动关联题录、正文 PDF 与状态校验。</p><div><button class="btn btn-primary btn-sm" id="importLitDeskBtn">选择交付文件夹…</button></div></div>
       <div class="dropzone" id="pdfDrop"><strong>导入清单与本地 PDF</strong><p>支持导入 Excel / DOI 清单，或批量拖入本地 PDF 自动匹配。</p>
-      <div class="project-actions"><button class="btn btn-sm" id="importXlsxBtn">导入清单</button><button class="btn btn-sm" id="dropPdfBtn">批量添加 PDF</button>
-      <button class="btn btn-ghost btn-sm" id="scansciBtn" title="配置 ScanSci">ScanSci 补缺</button></div></div></div>
+      <div class="project-actions"><button class="btn btn-sm" id="importXlsxBtn">导入清单</button><button class="btn btn-sm" id="dropPdfBtn">批量添加 PDF</button></div></div></div>
     <div class="card"><div class="card-head"><div class="filter-head"><h3>待处理文献</h3><div class="filter-chips">${filters.map(([k,t]) =>
       `<button class="chip ${state.filter === k ? 'active' : ''}" data-filter="${k}">${t}</button>`).join('')}</div></div>
       <button class="btn btn-sm" id="completeManualBtn" ${s.missing ? '' : 'disabled'}>标记剩余缺件为无法取得</button></div>
@@ -50,7 +50,6 @@ export async function renderIntake(ctx, state) {
   document.querySelectorAll('[data-filter]').forEach(b => on(b, () => { state.filter = b.dataset.filter; state.offset = 0; return ctx.refresh(); }));
   on(el('prevRows'), () => { state.offset -= limit; return ctx.refresh(); });
   on(el('nextRows'), () => { state.offset += limit; return ctx.refresh(); });
-  on(el('scansciBtn'), () => ctx.settings());
   on(el('exportMissingBtn'), () => saveExport(ctx.base + 'intake/missing-pdfs.xlsx','缺失PDF清单.xlsx'));
 
   on(el('importLitDeskBtn'), async () => {
@@ -63,7 +62,7 @@ export async function renderIntake(ctx, state) {
       <span class="hint">交接记录含 ${fmt(p.review)} 条待核，其中 ${fmt(p.wrong_attachment)} 条标记为错件。确认后在后台核对原件指纹并体检。</span>`,
       '确认导入此交付包', async () => {
         const job = await ctx.call('import/litdesk', 'POST', {folder_path:folder, manifest_sha256:p.manifest_sha256});
-        ctx.watchJob(job); toast('已开始导入，侧栏显示体检进度。');
+        ctx.watchJob(job); toast('已开始导入，顶栏显示体检进度。');
       });
   });
 

@@ -1,158 +1,269 @@
-import {el, native, toast} from './client.js';
-import {closeModal, dropArea, esc, fmt, modal, on} from './project_ui.js';
+import {el, native, saveExport, toast} from './client.js';
+import {dropArea, esc, fmt, modal, on} from './project_ui.js';
+import {inventoryRow, reader} from './supplement_reader.js';
 
-const states = {all:['neutral','全部'], unchecked:['neutral','未核查'], needs_verification:['warn','附件待核实'], detected:['brand','待抓取'],
-  manual_needed:['danger','待人工补齐'], pending_ai:['warn','待判读'], ready:['ok','已齐／未检出'], unobtainable:['neutral','无法取得']};
-const kinds = {results:'保留 · 实际结果', mixed:'保留 · 混合结果', non_result:'跳过 · 非结果', unclear:'判读待核', pending:'待判读'};
+const buckets = {all:['neutral','全部'], incomplete:['warn','待补齐'], review:['brand','待复核'],
+  unchecked:['neutral','未核查'], complete:['ok','已完成']};
+const handoffStates = {unchecked:'未核查',needs_verification:'待补齐',detected:'待补齐',manual_needed:'待补齐',
+  pending_ai:'待判读',ready:'已齐／未检出',unobtainable:'已登记缺件'};
 const evidence = {found:['brand','有线索'], miss:['neutral','未检出'], unknown:['warn','待核实'], unchecked:['neutral','未核查']};
-const taskNames = {detect:'附件核查', fetch:'自动抓取', classify:'内容判读'};
-const stopNames = {completed:'完成', file_limit:'达到份数上限', budget_limit:'达到人民币预算上限',
-  waiting_user:'等待人工验证', cost_overrun:'用量超过预留，已停机', interrupted:'上次运行中断', paused:'已暂停', error:'任务中断'};
+const channelNames = {body:'正文',epmc:'EPMC',publisher:'出版社'};
+const stageNames = {metadata:'元数据查询',xml:'全文 XML 查询',publisher:'出版社页面核查'};
+const probeStatuses = {found:'检出线索',miss:'未检出',unknown:'待核实',matched:'已匹配',unavailable:'请求未完成',
+  no_full_text_xml:'无全文 XML',checked:'已核查',no_unique_match:'未能唯一匹配',identifier_missing:'缺少标识或地址',
+  links_found:'检出附件',no_file_links_seen:'未检出附件',attachment_area_unverified:'附件区未能核查'};
+const stopNames = {completed:'完成',file_limit:'达到份数上限',budget_limit:'达到人民币预算上限',
+  cost_overrun:'用量超过预留，已停机',interrupted:'上次运行中断',paused:'已暂停',error:'任务中断'};
 const dot = ([tone,label]) => `<span class="status-dot ${tone}">${esc(label)}</span>`;
+const pill = ([tone,label]) => `<span class="pill pill-${tone}">${esc(label)}</span>`;
+const openGaps = row => row.gaps.filter(gap=>!gap.reason);
+const articleTitle = row => row.title || row.doi || row.source_id;
 
-export function supplementDetails(r, busy) {
-  if (!r) return '<div class="card"><div class="card-body page-message">当前筛选下没有文献。</div></div>';
-  const off = busy ? 'disabled' : '';
-  const nav = (key, title) => r.links[key] ? `<button class="btn btn-sm" data-out="${key}">↗ ${title}</button>` : '';
-  const stages = {metadata:'元数据查询', xml:'全文 XML 查询', publisher:'出版社网页核查'};
-  const statuses = {matched:'已匹配', unavailable:'请求未完成', no_full_text_xml:'无全文 XML', checked:'已核查',
-    no_unique_match:'未能唯一匹配', identifier_missing:'缺少标识或地址', links_found:'检出附件',
-    no_file_links_seen:'未检出附件', attachment_area_unverified:'附件区未能核查'};
-  const probeLines = (probes, publisher = false) => (probes || []).filter(p => p.stage in stages && (p.stage === 'publisher') === publisher).map(p => `<p class="hint">${esc(stages[p.stage])} · ${esc(statuses[p.status] || '待核实')}
-    ${p.detail ? ' · ' + esc(p.detail) : ''}${publisher && p.url ? ' · ' + esc(p.url) : ''}
-    ${p.has_suppl_flag ? ' · hasSuppl=' + esc(p.has_suppl_flag) : ''}${p.exception_type ? ' · ' + esc(p.exception_type) : ''}
-    ${p.http_status ? ' · HTTP ' + esc(p.http_status) : ''}${Number.isInteger(p.elapsed_ms) ? ' · ' + fmt(p.elapsed_ms) + ' ms' : ''}</p>`).join('');
-  const probes = probeLines(r.probes);
-  const publisherProbes = probeLines(r.probes, true);
-  const previous = (r.probe_history || []).toReversed().map(entry => {
-    const lines = probeLines(entry.probes);
-    return lines ? `<div><strong>${esc(new Date(entry.checked_at).toLocaleString('zh-CN',{hour12:false}))}</strong>${lines}</div>` : '';
-  }).join('');
-  const specific = r.gaps.some(g => g.specific !== false);
-  const canFetch = !r.checked_at || r.gaps.some(g => !g.reason);
-  return `<div class="card"><div class="card-body">
-    <div class="project-actions"><span class="q-num">#${esc(r.number)}${r.pmid ? ' · PMID '+esc(r.pmid) : ''}</span>${dot(states[r.status])}<span class="hint">${r.decision_status === 'pending'?'待核实':'已纳入'}</span></div>
-    <h2 class="supp-title">${esc(r.title || r.doi || r.source_id)}</h2><div class="project-actions">${nav('publisher','出版社页面')}${nav('pmc','PMC')}${nav('pubmed','PubMed')}${nav('title_search','按题名检索')}
-    <button class="btn btn-ghost btn-sm" id="suppRedetectBtn" ${off}>重新核查</button><button class="btn btn-ghost btn-sm" id="suppSingleFetch" ${busy || !canFetch ? 'disabled' : ''}>抓取本篇</button></div>
-    ${r.verification ? `<div class="ai-summary-card pending"><strong>请在 ScanSci 浏览器完成人工验证</strong><div class="project-actions"><button class="btn btn-sm" id="retrySiBtn" ${off}>验证后续抓本篇</button></div></div>` : ''}
-    ${r.fetch?.errors?.length ? `<details class="hint"><summary>${r.fetch.errors.length} 条抓取提示</summary>${r.fetch.errors.map(esc).join('<br>')}</details>` : ''}
-    </div></div>
-    <section class="card" id="existenceCard"><div class="card-head"><h3>附件存在性核查</h3><span class="pill ${r.channels.some(c=>c.state==='found')?'pill-brand':'pill-neutral'}">综合判断 · ${esc(r.verdict)}</span></div>
-    <div class="card-body"><div class="channel-grid">${r.channels.map(c=>`<div class="channel-card"><div class="channel-card-top"><span>${esc(c.name)}</span></div>${dot(evidence[c.state])}<p>${esc(c.detail)}</p></div>`).join('')}</div>
-    ${probes || previous ? `<details class="body-health-details"><summary>Europe PMC 探测明细</summary>${probes}
-      ${previous ? `<details><summary>历史探测</summary>${previous}</details>` : ''}</details>` : ''}
-    ${publisherProbes ? `<details class="body-health-details"><summary>出版社探测明细</summary>${publisherProbes}</details>` : ''}
-    </div></section>
-    <section class="card" id="suppInventory"><div class="card-head"><h3>附件列表 <span class="hint">${r.files.length} 份已取得</span></h3>${specific ? '' : `<button class="btn btn-primary btn-sm" id="suppAddFileBtn" ${off}>＋ 添加附件</button>`}</div>
-    <div class="card-body">${r.files.map(f=>`<div class="check-row"><div><strong>${esc(f.filename)}</strong><div class="hint">${esc(f.origin)} · ${esc(kinds[f.classification] || '待判读')}${f.classification_origin==='manual'?' · 人工确认':''}</div>
-      ${f.classification_evidence?`<details class="hint"><summary>判读依据</summary>${esc(f.classification_evidence)}</details>`:''}</div>
-      <button class="btn btn-ghost btn-sm" data-review="${esc(f.sha256)}" ${off}>保留／跳过</button></div>`).join('')}
-    ${r.gaps.map(g=>`<div class="check-row"><div><strong>${esc(g.name)}</strong><div class="hint">${esc(g.reason ? '无法取得 · '+g.reason : '待补齐')}</div></div>
-      <div class="project-actions">${g.specific === false ? '' : `<button class="btn btn-sm" data-fill="${esc(g.key)}" ${off}>补传此项</button>`}<button class="btn btn-ghost btn-sm" data-missing="${esc(g.key)}" ${off}>${g.reason?'更改原因':'标记无法取得'}</button></div></div>`).join('')}
-    ${r.archives.map(a=>`<div class="hint">ZIP 已展开 · ${esc(a.filename)}${a.unsupported?.length?' · 未支持成员：'+a.unsupported.map(esc).join('、'):''}</div>`).join('')}
-    <div class="hint">可将附件拖到此处，每个文件 ≤ 500 MB。</div></div></section>`;
+function probeDetails(row) {
+  const entries = [...(row.probe_history || []), {checked_at:row.checked_at,probes:row.probes}].reverse();
+  const logs = entries.filter(entry=>entry.probes?.length).map(entry=>`<details><summary>${esc(entry.checked_at)} · ${entry.probes.length} 条探测记录</summary>
+    ${entry.probes.map(p=>`<p>${esc([stageNames[p.stage] || p.name || p.method,probeStatuses[p.status] || p.status || p.outcome,
+      p.detail,p.url,p.has_suppl_flag && 'hasSuppl='+p.has_suppl_flag,p.exception_type,p.http_status && 'HTTP '+p.http_status,
+      Number.isInteger(p.elapsed_ms) && fmt(p.elapsed_ms)+' ms'].filter(Boolean).join(' · '))}</p>`).join('')}
+    <details><summary>原始记录</summary><pre>${esc(JSON.stringify(entry.probes,null,2))}</pre></details></details>`).join('');
+  const ignored = (row.gap_reviews || []).map(event=>
+    `<p>${esc(event.at)} · 人工忽略 ${event.references.length} 项缺件</p>`).join('');
+  return `<div id="probeLog" hidden><strong>综合判断 · ${esc(row.verdict)}</strong>
+    ${row.channels.map(c=>`<p>${esc(c.name)} · ${esc(c.detail)}</p>`).join('')}${logs}${ignored}</div>`;
 }
 
-export async function renderSupplements(ctx, state) {
-  let turn = 0;
-  async function refresh() {
-    const ticket = ++turn;
-    const params = new URLSearchParams({filter:state.filter, include_pending:state.pending, offset:state.offset, limit:40});
-    const data = await ctx.call('supplements?' + params);
-    if (!ctx.alive() || turn !== ticket) return;
-    const counts = data.counts, job = data.job, busy = ['running','pausing'].includes(job.state);
-    const canPause = ['detect','classify'].includes(job.kind) && job.state === 'running';
-    const isClassification = job.kind === 'classify';
-    const current = data.rows.find(r => r.source_id === state.sid) || data.rows[0];
-    state.offset = data.offset;
-    const same = state.sid === current?.source_id;
-    const top = same ? el('suppDetail')?.scrollTop || 0 : 0;
-    const queueTop = el('suppQueue')?.scrollTop || 0;
-    state.sid = current?.source_id || '';
-    const progress = job.state === 'pausing' ? (isClassification ? '正在完成已发出的请求' : '正在结束当前篇') : job.verification ? '等待人工验证' : '运行中';
-    const task = job.kind ? `${taskNames[job.kind]} ${job.done}/${job.total} · ${busy ? progress : stopNames[job.reason] || ''}${job.failed ? ' · '+job.failed+' 项失败' : ''}` : '';
-    ctx.title('补充材料中心', '', `<span class="hint" id="suppJob" role="status">${esc(task)}</span>
-      ${canPause ? `<button class="btn btn-sm" id="suppPause">${isClassification ? '已发出的请求结束后暂停' : '当前篇结束后暂停'}</button>` : ''}
-      <button class="btn btn-sm" id="suppDoneBtn" ${busy || !(counts.detected+counts.manual_needed) ? 'disabled':''}>剩余缺件收口</button>`);
-    const pipeline = (title, sub, key, caption, button, id, number, disable) => `<div class="pipe-step"><div class="pipe-step-head"><span>${title}</span>${dot([states[key][0],fmt(number)+' '+caption])}</div>
-      <div class="pipe-step-sub">${sub}</div><button class="btn btn-sm ${id==='stepFetchBtn'?'btn-primary':''}" id="${id}" ${disable?'disabled':''}>${button}</button></div>`;
-    el('projectView').innerHTML = `<div class="supp-pipeline">
-      ${pipeline('1. 附件核查','正文线索 · Europe PMC · 出版社页','unchecked','未查','多途径核查','stepDetectBtn',counts.unchecked,busy || !counts.all)}
-      ${pipeline('2. 自动抓取','EPMC · 出版社直链 · '+(data.scansci?'ScanSci':'ScanSci 未配置'),'detected','待抓','自动抓取附件','stepFetchBtn',counts.detected,busy || !(counts.detected+counts.manual_needed))}
-      ${pipeline('3. 人工补齐','出版社直达 · Downloads 自动捕获','manual_needed','待补','查看待补文献','stepManualFilterBtn',counts.manual_needed,!counts.manual_needed)}
-      ${pipeline('4. 内容判读','识别实际结果、混合结果与非结果附件','pending_ai','份','AI 内容判读','stepAiBtn',counts.files,busy || !counts.files)}
-      </div><div class="two-col-view" id="suppGrid"><section class="two-col-left"><div class="queue-controls">
-      <label class="hint"><input id="suppPending" type="checkbox" ${state.pending?'checked':''}> 同时查看待核实文献</label>
-      <div class="filter-chips">${Object.entries(states).map(([k,s])=>`<button class="chip ${state.filter===k?'active':''}" data-sf="${k}">${dot(s)} ${fmt(counts[k])}</button>`).join('')}</div></div>
-      <div class="queue-list" id="suppQueue">${data.rows.map(r=>`<button class="q-item ${r===current?'selected':''}" data-sid="${esc(r.source_id)}"><div class="q-item-top"><span class="q-num">#${esc(r.number)} ${esc(r.pmid)}</span>${dot(states[r.status])}</div><div class="q-title">${esc(r.title || r.doi)}</div></button>`).join('') || '<div class="page-message">当前队列为空</div>'}</div>
-      ${data.count>40 ? `<div class="intake-footer"><button class="btn btn-sm" id="suppPrev" ${state.offset?'':'disabled'}>上一页</button><span>${state.offset+1}–${state.offset+data.rows.length} / ${fmt(data.count)}</span><button class="btn btn-sm" id="suppNext" ${state.offset+40>=data.count?'disabled':''}>下一页</button></div>`:''}</section>
-      <section class="two-col-right" id="suppDetail">${supplementDetails(current,busy)}</section></div>`;
-    document.querySelector('[data-view=supplements] .nav-count').textContent = fmt(counts.all);
-    el('suppDetail').scrollTop = top;
-    el('suppQueue').scrollTop = queueTop;
-    const scope = {include_pending:state.pending};
-    async function post(route, payload) {
-      const res = await ctx.call('supplements/'+route, 'POST', payload);
-      if (ctx.alive()) await refresh();
-      return res;
+export function supplementDetails(row, busy) {
+  if (!row) return '<div class="page-message">当前筛选下没有文献。</div>';
+  const off = busy ? 'disabled' : '';
+  const nav = (key,title) => row.links[key] ? `<button class="btn btn-sm" data-out="${key}">↗ ${title}</button>` : '';
+  const missing = openGaps(row).length;
+  const high = row.files.filter(file=>file.high_confidence).length;
+  return `<header class="supp-article">
+    <div class="supp-article-line"><div class="supp-article-id"><span class="supp-number">#${esc(row.number)}${row.pmid ? ' · PMID '+esc(row.pmid) : ''}</span>
+      ${pill(buckets[row.bucket])}<span class="hint">${row.decision_status==='pending'?'待核实':'已纳入'}</span></div>
+      <div class="supp-article-actions">
+        ${missing ? `<button class="btn btn-sm supp-ignore" id="suppIgnoreGaps" ${off}>忽略剩余 ${fmt(missing)} 项缺件</button>` : ''}
+        <button class="btn btn-sm" id="suppAddFileBtn" ${off}>＋ 添加附件</button></div></div>
+    <h2>${esc(articleTitle(row))}</h2>
+    <div class="supp-meta-line" id="existenceCard">
+      ${nav('publisher','出版社')}${nav('pmc','PMC')}${nav('pubmed','PubMed')}
+      <div class="supp-channels">${row.channels.map(c=>
+        `<span class="channel-pill">${esc(channelNames[c.key] || c.name)} ${dot(evidence[c.state] || evidence.unknown)}</span>`).join('')}</div>
+      <button class="btn btn-ghost btn-sm" id="probeToggle" aria-expanded="false" aria-controls="probeLog">核查明细 ▸</button></div>
+    ${probeDetails(row)}
+  </header>
+  <div class="supp-review-toolbar">
+    <h3>附件裁决 · ${fmt(row.files.length)} 份 <span class="hint">（还剩 ${fmt(row.review_count)} 份待复核）</span></h3>
+    ${row.files.length ? `<div class="supp-review-actions"><button class="btn btn-sm supp-accept" id="suppAccept" ${busy || !high?'disabled':''}>✓ 一键采纳高置信度 AI 建议 (${fmt(high)})</button>
+      <span class="supp-keys"><span><kbd>1</kbd> 保留</span><span><kbd>2</kbd> 跳过</span><span><kbd>Space</kbd> 看原件</span><span><kbd>↑</kbd><kbd>↓</kbd> 切换</span></span></div>` : ''}
+  </div>
+  <section id="suppInventory" aria-label="附件裁决列表">
+    ${row.files.map(file=>inventoryRow(file,busy)).join('') || '<div class="supp-drop-hint">暂无附件，可拖入文件或点击「添加附件」。</div>'}
+    ${row.gaps.length ? `<details class="supp-gap-list" ${row.files.length?'':'open'}><summary>缺件记录 · ${fmt(row.gaps.length)} 项</summary>
+      ${row.gaps.map(g=>`<div class="supp-gap"><div><strong>${esc(g.name)}</strong>
+        <div class="hint">${esc(g.reason || '待补齐')}</div></div>
+        <div class="project-actions">${g.specific===false?'':`<button class="btn btn-sm" data-fill="${esc(g.key)}" ${off}>补传此项</button>`}
+        <button class="btn btn-ghost btn-sm" data-missing="${esc(g.key)}" ${off}>${g.reason?'更改原因':'登记无法取得'}</button></div></div>`).join('')}</details>` : ''}
+    ${row.archives.filter(a=>a.unsupported?.length).map(a=>`<p class="hint">${esc(a.filename)} · 未支持成员 ${a.unsupported.map(esc).join('、')}</p>`).join('')}
+  </section>`;
+}
+
+function progressLine(data) {
+  const p = data.progress;
+  return `<span class="supp-kpis"><span>已入库 <b>${fmt(p.received)}/${fmt(data.counts.all)}</b> 篇</span>
+    <span>附件 <b>${fmt(p.total_files)}</b> 份</span><span>待复核 <b>${fmt(p.pending_review)}</b></span>
+    <span>已保留 <b>${fmt(p.kept)}</b></span></span>`;
+}
+
+function reviewJob(job) {
+  if (job.kind!=='classify') return '';
+  const status = ({running:'运行中',pausing:'正在完成已发出的请求'})[job.state] || stopNames[job.reason] || '已停止';
+  return `AI 判读 ${fmt(job.done)}/${fmt(job.total)} · ${status}${job.failed ? ' · '+fmt(job.failed)+' 项失败' : ''}`;
+}
+
+async function previewHandoff(ctx, post, payload) {
+  const data = await ctx.call('supplements/handoff/preview','POST',payload);
+  if (!ctx.alive()) return;
+  const labels = {ready:'可导入',deferred:'延后',invalid:'需修正',unchanged:'已导入'};
+  const eligible = data.rows.filter(r=>r.state==='ready');
+  const rows = data.rows.map(r=>{
+    const changes = r.after ? `${handoffStates[r.after] || r.after} · 新增 ${r.added_files} 份 · 待判读 ${r.pending_classifications} 份 · 缺件 ${r.gaps} 项` : '';
+    const filenames = r.added_filenames?.length ? r.added_filenames : r.filenames || [];
+    const fileLabel = r.added_filenames?.length ? '<small>新增原件</small>' : '';
+    const warning = r.unsupported?.length ? ' · 未支持的 ZIP 成员：'+r.unsupported.join('、') : '';
+    return `<tr><td><input type="checkbox" data-handoff-id="${esc(r.source_id)}" aria-label="选择 ${esc(r.source_id)}" ${r.state==='ready'?'checked':'disabled'}></td>
+      <td><strong>${esc(r.title || r.source_id)}</strong><small>${esc(r.source_id)}</small></td><td>${fileLabel}${filenames.map(f=>`<div>${esc(f)}</div>`).join('') || '—'}</td><td>${labels[r.state]}</td><td>${esc((r.detail || changes)+warning)}</td></tr>`;
+  }).join('');
+  const scopeButton = data.scope==='include+pending' && !payload.include_pending && !payload.source_ids
+    ? '<button class="btn btn-sm" id="handoffPending">将人工待核实条目加入预览</button>' : '';
+  const body = `<div class="handoff-summary"><button class="btn btn-sm" id="handoffFolder">更换目录</button><span>${esc(payload.folder_path)}</span><p>${esc(data.package_id)} · ${Object.entries(data.counts).map(([k,v])=>labels[k]+' '+v).join(' · ')}</p>
+    ${scopeButton}</div><div class="handoff-scroll"><table><colgroup><col class="pick"><col class="title"><col class="files"><col class="state"><col></colgroup><thead><tr><th>选择</th><th>文献题名</th><th>附件清单</th><th>状态</th><th>核对结果</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  modal('外部交接包预览',body,eligible.length ? '确认导入' : null,async()=>{
+    const ids = [...el('modalBox').querySelectorAll('[data-handoff-id]:checked')].map(n=>n.dataset.handoffId);
+    if (!ids.length) throw new Error('请选择要导入的条目。');
+    if (ids.length !== eligible.length || data.counts.invalid) {
+      return previewHandoff(ctx,post,{...payload,source_ids:ids});
     }
-    const start = (route, sid) => post(route, {...scope, ...(sid ? {source_ids:[sid]} : {})});
-    const bind = (id, fn) => { if (el(id)) on(el(id),fn); };
-    bind('suppPause',()=>post(job.kind+'/pause',{task_id:job.id}));
-    const filter = key => { state.filter=key; state.offset=0; return refresh(); };
-    el('suppPending').onchange = event => { state.pending=event.target.checked; state.offset=0; refresh().catch(e=>toast(e.message)); };
-    document.querySelectorAll('[data-sf]').forEach(b=>on(b,()=>filter(b.dataset.sf)));
-    el('suppQueue').querySelectorAll('[data-sid]').forEach(b=>on(b,()=>{
-      if (state.sid === b.dataset.sid) return;
-      state.sid = b.dataset.sid;
-      el('suppDetail').replaceChildren();
-      el('suppDetail').setAttribute('aria-busy','true');
-      return refresh();
-    }));
-    bind('suppPrev',()=>{state.offset-=40;return refresh();});
-    bind('suppNext',()=>{state.offset+=40;return refresh();});
-    bind('stepDetectBtn',()=>start('detect'));
-    bind('stepFetchBtn',()=>start('fetch'));
-    bind('stepManualFilterBtn',()=>filter('manual_needed'));
-    bind('stepAiBtn',()=>modal('AI 附件内容判读',`<span>待判读 ${fmt(counts.files)} 份</span>
-      <label class="field">本次份数上限<input class="input" id="suppLimit" type="number" min="1" step="1" value="${Math.min(50,counts.files)}"></label>
-      <label class="field">人民币上限（元）<input class="input" id="suppBudget" type="number" min="0.000001" step="any" value="${esc(ctx.budget || 5)}"></label>`,
-      '开始判读',()=>post('classify/start',{...scope,max_files:Number(el('suppLimit').value),budget_cny:el('suppBudget').value})));
-    bind('suppDoneBtn',()=>modal('剩余缺件收口','<p>为当前范围内已核查、仍待补齐的附件登记「人工补齐后仍无法取得」。已取得附件继续内容判读。</p>','确认收口',async()=>{
-      const res=await post('manual-complete',{...scope,confirmed:true});toast(`已登记 ${res.marked} 项剩余缺件。`);
-    }));
+    const result = await post('handoff/import',{...payload,token:data.token,confirmed:true});
+    toast(`已导入 ${result.counts.ready || 0} 篇 · 已有回执 ${result.counts.unchanged || 0} 篇`);
+  });
+  on(el('handoffFolder'),async()=>{
+    const folder = await native('pick_directory');
+    if (folder && ctx.alive()) await previewHandoff(ctx,post,{folder_path:folder,include_pending:false});
+  });
+  if (el('handoffPending')) on(el('handoffPending'),()=>previewHandoff(ctx,post,{...payload,include_pending:true}));
+}
+
+export async function renderSupplements(ctx,state) {
+  const pageSize = 40;
+  let turn = 0;
+  let navigation = {};
+  const files = reader(ctx,state,refresh);
+
+  async function refresh(request) {
+    if (request) navigation = request;
+    const ticket = ++turn;
+    const params = new URLSearchParams({bucket:state.filter,include_pending:state.pending,offset:state.offset,limit:pageSize});
+    if (navigation.after) params.set('next_review_after',navigation.after);
+    if (navigation.anchor) params.set('anchor',navigation.anchor);
+    const data = await ctx.call('supplements?'+params);
+    if (!ctx.alive() || turn!==ticket) return;
+    const intent = navigation;
+    navigation = {};
+    const {job, counts, bucket_counts:categories, progress} = data;
+    const busy = ['running','pausing'].includes(job.state);
+    const jobLabel = reviewJob(job);
+    const current = data.rows.find(row=>row.source_id===(data.focus_id || state.sid)) || data.rows[0];
+    const same = el('suppDetail')?.dataset.source===current?.source_id;
+    const queueTop = intent.resetQueue ? 0 : el('suppQueue')?.scrollTop || 0;
+    const listTop = same ? el('suppInventory')?.scrollTop || 0 : 0;
+    state.filter = data.bucket;
+    state.offset = data.offset;
+    state.sid = current?.source_id || '';
+    if (!same) state.sha = null;
+
+    ctx.title('补充材料审阅台',progressLine(data),
+      `<button class="btn btn-sm" id="suppExport" ${categories.incomplete+categories.unchecked?'':'disabled'}>导出待补清单</button>
+      <button class="btn btn-primary btn-sm" id="suppHandoff" ${busy?'disabled':''}>导入外部交接包</button>
+      <button class="btn btn-sm" id="suppAi" ${busy && job.kind==='classify' || !busy && progress.pending_ai?'':'disabled'}>AI 内容判读</button>`);
+    el('projectView').innerHTML = `<div id="suppWorkbench">
+      <aside class="supp-queue" aria-label="文献队列">
+        <div class="supp-queue-controls"><div class="supp-small-kpis">${progressLine(data)}</div>
+          <div class="supp-filters" role="group" aria-label="附件状态">${Object.entries(buckets).map(([key,label])=>
+            `<button class="chip ${state.filter===key?'active':''}" data-sf="${key}" aria-pressed="${state.filter===key}" data-count="${key==='all'?counts.all:categories[key]}">${label[1]} <b>${fmt(key==='all'?counts.all:categories[key])}</b></button>`).join('')}</div>
+          <label class="hint"><input id="suppPending" type="checkbox" ${state.pending?'checked':''}> 同时查看待核实文献</label>
+          ${jobLabel ? `<span class="hint" id="suppJob" role="status">${esc(jobLabel)}</span>` : ''}
+        </div>
+        <div id="suppQueue">${data.rows.map(row=>{
+          const missing = openGaps(row).length;
+          return `<button class="supp-queue-item ${row===current?'selected':''}" data-sid="${esc(row.source_id)}" aria-pressed="${row===current}">
+            <span class="supp-queue-line"><span class="supp-number">#${esc(row.number)}${row.pmid?' · '+esc(row.pmid):''}</span>${dot(buckets[row.bucket])}</span>
+            <span class="supp-queue-title" title="${esc(articleTitle(row))}">${esc(articleTitle(row))}</span>
+            <span class="supp-queue-count">${fmt(row.files.length)} 份附件${missing ? `<span> · ${fmt(missing)} 项缺件</span>` : ''}</span></button>`;
+        }).join('') || '<div class="page-message">当前队列为空</div>'}</div>
+        ${data.count>pageSize ? `<div class="intake-footer"><button class="btn btn-sm" id="suppPrev" ${state.offset?'':'disabled'}>上一页</button>
+          <span>${state.offset+1}–${state.offset+data.rows.length} / ${fmt(data.count)}</span><button class="btn btn-sm" id="suppNext" ${state.offset+pageSize>=data.count?'disabled':''}>下一页</button></div>` : ''}
+      </aside><section id="suppDetail" data-source="${esc(state.sid)}" aria-label="当前文献">${supplementDetails(current,busy)}</section></div>`;
+    document.querySelector('[data-view=supplements] .nav-count').textContent = fmt(counts.all);
+    el('suppQueue').scrollTop = queueTop;
+    if (el('suppInventory')) el('suppInventory').scrollTop = listTop;
+    if (intent.focus || intent.after) {
+      const queue = el('suppQueue'), selected = queue.querySelector('[aria-pressed=true]');
+      if (selected) {
+        const rect = selected.getBoundingClientRect(), viewport = queue.getBoundingClientRect();
+        if (rect.top<viewport.top) queue.scrollTop -= viewport.top-rect.top+8;
+        else if (rect.bottom>viewport.bottom) queue.scrollTop += rect.bottom-viewport.bottom+8;
+      }
+    }
+
+    const scope = {include_pending:state.pending};
+    async function post(route,payload,move) {
+      const result = await ctx.call('supplements/'+route,'POST',payload);
+      if (ctx.alive()) await refresh(move);
+      return result;
+    }
+    const bind = (id,fn) => { if (el(id)) on(el(id),fn); };
+    for (const button of el('suppWorkbench').querySelectorAll('[data-sf]')) on(button,()=>{
+      state.filter = button.dataset.sf;
+      state.offset = 0;
+      return refresh({resetQueue:true});
+    });
+    el('suppPending').onchange = event => {
+      state.pending = event.target.checked;
+      state.offset = 0;
+      refresh({resetQueue:true}).catch(error=>toast(error.message));
+    };
+    for (const button of el('suppQueue').querySelectorAll('[data-sid]')) on(button,()=>{
+      state.sid = button.dataset.sid;
+      return refresh({focus:true});
+    });
+    bind('suppPrev',()=>{state.offset-=pageSize; return refresh({resetQueue:true});});
+    bind('suppNext',()=>{state.offset+=pageSize; return refresh({resetQueue:true});});
+    bind('suppExport',()=>saveExport(ctx.base+'supplements/missing.json?'+new URLSearchParams(scope),'补充材料待补清单.json'));
+    bind('suppHandoff',async()=>{
+      const folder = await native('pick_directory');
+      if (folder && ctx.alive()) await previewHandoff(ctx,post,{folder_path:folder,include_pending:false});
+    });
+    bind('suppAi',()=>{
+      if (busy) {
+        modal('AI 附件内容判读',`<p>${esc(jobLabel)}</p>`,job.state==='running'?'暂停判读':null,
+          ()=>post('classify/pause',{task_id:job.id}));
+        return;
+      }
+      modal('AI 附件内容判读',`<span>当前范围有 ${fmt(progress.pending_ai)} 份待预审</span>
+        <label class="field">本次份数上限<input class="input" id="suppLimit" type="number" min="1" step="1" value="${Math.min(50,progress.pending_ai)}"></label>
+        <label class="field">人民币上限（元）<input class="input" id="suppBudget" type="number" min="0.000001" step="any" value="${esc(ctx.budget || 5)}"></label>`,
+        '开始判读',()=>post('classify/start',{...scope,pending_only:true,max_files:Number(el('suppLimit').value),budget_cny:el('suppBudget').value}));
+    });
+    files.bind(current,busy,intent.focus);
     if (!current) return;
+    bind('suppAccept',files.adopt);
     const sid = current.source_id;
-    bind('suppRedetectBtn',()=>start('detect',sid));
-    bind('suppSingleFetch',()=>start('fetch',sid));
-    bind('retrySiBtn',()=>start('fetch',sid));
-    for (const b of el('suppDetail').querySelectorAll('[data-out]')) on(b, async()=>{
-      await ctx.call('intake/watch','POST',{source_id:sid});
-      if(ctx.alive()) await native('open_url',current.links[b.dataset.out]);
+    const toggle = el('probeToggle');
+    const showLog = open => {
+      el('probeLog').hidden = !open;
+      toggle.setAttribute('aria-expanded',String(open));
+      toggle.textContent = open ? '核查明细 ▾' : '核查明细 ▸';
+    };
+    showLog(state.logSid===sid);
+    toggle.onclick = () => {
+      state.logSid = el('probeLog').hidden ? sid : null;
+      showLog(state.logSid===sid);
+    };
+    for (const button of el('existenceCard').querySelectorAll('[data-out]')) {
+      on(button,()=>native('open_url',current.links[button.dataset.out]));
+    }
+    bind('suppIgnoreGaps',async()=>{
+      const references = openGaps(current).map(gap=>gap.key);
+      const result = await ctx.call('supplements/ignore-gaps','POST',{source_id:sid,references});
+      if (!ctx.alive() || state.sid!==sid) return;
+      if (state.filter==='incomplete') state.filter = current.review_count ? 'review' : 'complete';
+      await refresh({anchor:sid,focus:true});
+      toast(`已登记忽略 ${fmt(result.ignored)} 项缺件`);
     });
     async function upload(reference) {
       const paths = await native('pick_files',true);
       if (!ctx.alive() || !paths?.length) return;
-      for (const path of paths) await post('upload',{source_id:sid,path,reference});
+      for (const path of paths) await ctx.call('supplements/upload','POST',{source_id:sid,path,reference});
+      await refresh();
     }
     bind('suppAddFileBtn',()=>upload());
-    if (!busy) dropArea(el('suppInventory'),async files=>{
-      for (const file of files) {
+    if (!busy) dropArea(el('suppDetail'),async entries=>{
+      for (const file of entries) {
         const query = new URLSearchParams({source_id:sid,name:file.name});
-        await post('upload/drop?'+query,file);
+        await ctx.call('supplements/upload/drop?'+query,'POST',file);
       }
+      await refresh();
     });
-    for (const b of el('suppDetail').querySelectorAll('[data-fill]')) on(b,()=>upload(b.dataset.fill));
-    function choices(title, labels, choose) {
-      modal(title,`<div class="tag-grid">${labels.map(([val,label])=>`<button class="reason-tag" data-choice="${esc(val)}">${esc(label)}</button>`).join('')}</div>`);
-      el('modalBox').querySelectorAll('[data-choice]').forEach(b=>on(b,async()=>{await choose(b.dataset.choice);closeModal();}));
-    }
-    for (const b of el('suppDetail').querySelectorAll('[data-missing]')) on(b,()=>choices('标记无法取得',
-      data.reasons.map(r=>[r,r]),reason=>post('obtainability',{source_id:sid,reference:b.dataset.missing,reason})));
-    for (const b of el('suppDetail').querySelectorAll('[data-review]')) on(b,()=>choices('人工确认附件分类',
-      ['results','mixed','non_result'].map(k=>[k,kinds[k]]),classification=>post('classify/override',{source_id:sid,sha256:b.dataset.review,classification})));
+    for (const button of el('suppInventory').querySelectorAll('[data-fill]')) on(button,()=>upload(button.dataset.fill));
+    for (const button of el('suppInventory').querySelectorAll('[data-missing]')) on(button,()=>{
+      modal('登记缺件原因',`<label class="field">原因<select class="input" id="suppGapReason">
+        ${data.reasons.map(reason=>`<option>${esc(reason)}</option>`).join('')}</select></label>`,'保存',async()=>{
+        await post('obtainability',{source_id:sid,reference:button.dataset.missing,reason:el('suppGapReason').value});
+      });
+    });
   }
+
   await refresh();
   return refresh;
 }
-

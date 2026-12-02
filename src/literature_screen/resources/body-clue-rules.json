@@ -1,0 +1,53 @@
+{
+  "versions": {
+    "ls-body-clue-v1": [
+      "(?i)\\b(?:supplement(?:ary|al)?\\s+(?:fig(?:ure)?s?\\b|tables?\\b|data\\b|materials?\\b|information\\b|appendix\\b|files?\\b)|supporting\\s+(?:information|files?|data)\\b|additional\\s+files?\\b|(?:online|web|electronic)\\s+(?:appendix|supplement)\\b)"
+    ],
+    "ls-body-clue-v2-oncology": [
+      "(?i)\\b(?:supplement(?:ary|al)?\\s+(?:fig(?:ure)?s?\\b|tables?\\b|data\\b|materials?\\b|information\\b|appendix\\b|files?\\b)|supporting\\s+(?:information|files?|data)\\b|additional\\s+files?\\b|(?:online|web|electronic)\\s+(?:appendix|supplement)\\b)",
+      "(?i)\\b(?:data\\s+supplements?|e(?:tables?|figures?)\\s*\\d+[a-z]?|supplements?\\s+\\d+|appendix\\s+pp?\\.?(?=\\s*\\d)|webappendix|supplemental\\s+digital\\s+content|online\\s+resources?|extended\\s+data|(?:tables?|fig(?:ure)?s?\\.?)\\s*S\\d+[a-z]?)\\b",
+      "(?i)\\b(?:online[\\s-]+only[\\s-]+(?:data|supplement|appendix|material|table|figure)|(?:appendix|supplement|table|figure)[\\s(,-]+online[\\s-]+only|ESM\\s*(?:\\d+|table|fig(?:ure)?|appendix|file))\\b",
+      "(?i)\\bhttps?://(?:links\\.lww\\.com/[^\\s?#]+|(?:[a-z0-9-]+\\.)?figshare\\.com/(?:articles|collections)/[^\\s?#]+)",
+      "(?im)^[ \\t]*online[ -]only[ \\t]*$"
+    ]
+  },
+  "annotation_uri": "(?i)^https://(?:links\\.lww\\.com/[^\\s?#]+|(?:[a-z0-9-]+\\.)?figshare\\.com/(?:articles|collections)/[^\\s?#]+)",
+  "positive": [
+    "Data Supplement",
+    "Online Only Data",
+    "eTable 1",
+    "eFigure 2",
+    "Supplement 1",
+    "appendix pp 3–4",
+    "webappendix",
+    "Supplemental Digital Content",
+    "https://links.lww.com/ABC/123",
+    "Online Resource 2",
+    "ESM 1",
+    "Extended Data Fig. 2",
+    "Table S1",
+    "Fig. S1",
+    "online-only appendix",
+    "Supplement 1/2",
+    "Data\nSupplement",
+    "Online Only",
+    "figures S2",
+    "ESM Table 2",
+    "Supplement 2"
+  ],
+  "negative": [
+    "online only survey",
+    "The ESM was administered",
+    "Table 1",
+    "Fig. 2",
+    "eTablet use",
+    "resource utilization",
+    "extended database",
+    "https://figshare.com/",
+    "Table S",
+    "ESMO guidelines",
+    "Articles were collected online only.",
+    "Supplemental oxygen was administered.",
+    "ESM score at baseline"
+  ]
+}

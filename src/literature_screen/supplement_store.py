@@ -12,6 +12,8 @@ from .projects import file_digest
 
 CHANNELS = {"body": "正文全文线索", "epmc": "Europe PMC · XML", "publisher": "出版社页面探测"}
 REASONS = ("无机构访问权限", "出版社链接失效/404", "仅网页展示，未能取得文件", "人工补齐后仍无法取得")
+IGNORED_GAP = "人工确认忽略剩余缺件"
+FINAL_CLASSES = ("results", "mixed", "non_result")
 FILTERS = ("unchecked", "needs_verification", "detected", "manual_needed", "pending_ai", "ready", "unobtainable")
 
 
@@ -71,6 +73,13 @@ def dossier(ws, sid):
     body = data["channels"]["body"]
     if "pdf_sha256" in body and body["pdf_sha256"] != row.get("pdf_sha256", ""):
         data["channels"]["body"] = {"state": "unchecked", "detail": "正文已变更，请重新核查"}
+    publisher = data["channels"]["publisher"]
+    if publisher.get("verified_empty"):
+        from .handoff_evidence import identity
+        try:
+            identity(row,publisher["article_identity"])
+        except (KeyError,ValueError):
+            data["channels"]["publisher"] = {"state":"unchecked","detail":"文章身份已变化，请重新核验出版社证据"}
     for f in data["files"]:
         if f.get("classification_origin") == "automatic" and f.get("rules_sha256") != ws.info()["rules_sha256"]:
             f.update(classification="pending", status="pending_review", status_label="规则已变更，待重新判读")
@@ -80,7 +89,7 @@ def dossier(ws, sid):
 def save(ws, data):
     data["status"] = workflow_state(data)[0]
     write(ws.project / "supplementary/records" / (data["source_id"] + ".json"), data, immutable=False)
-    ws.review.supplement_states[data["source_id"]] = (data["status"], data["channels"]["body"].get("pdf_sha256"))
+    ws.review.supplement_states[data["source_id"]] = projection_key(data)
     ws.supp_version += 1
 
 
@@ -106,11 +115,24 @@ def missing(data):
     return [{**r, **resolved.get(r["key"], {})} for r in refs if not resolved.get(r["key"], {}).get("hashes")]
 
 
+def projection_key(data):
+    publisher = data["channels"]["publisher"]
+    return workflow_state(data)[0], data["channels"]["body"].get("pdf_sha256"), publisher.get("article_identity")
+
+
+def verified_empty(data):
+    publisher = data["channels"]["publisher"]
+    return (publisher.get("verified_empty") and publisher["state"] == "miss" and not data["references"]
+            and not data["files"] and not data.get("handoff_conflicts")
+            and all(c["state"] != "found" for c in data["channels"].values()))
+
+
 def workflow_state(data):
     gaps = missing(data)
     states = set()
     unchecked = any(c["state"] == "unchecked" for c in data["channels"].values())
-    if unchecked:
+    publisher_empty = verified_empty(data)
+    if unchecked and not publisher_empty:
         states.add("unchecked")
     pending = sum(f["classification"] not in ("results", "mixed", "non_result") for f in data["files"])
     if pending:
@@ -121,7 +143,7 @@ def workflow_state(data):
     if open_gaps:
         auto = any(g.get("url") or g.get("package") for g in open_gaps) and not data.get("fetch") and not data.get("verification")
         states.add("detected" if auto else "manual_needed")
-    if not unchecked and not gaps and not data["files"] and verdict(data["channels"]) == "附件待核实":
+    if not publisher_empty and not unchecked and not gaps and not data["files"] and verdict(data["channels"]) == "附件待核实":
         states.add("needs_verification")
     if not states:
         states.add("ready")
@@ -130,24 +152,62 @@ def workflow_state(data):
     return primary, sorted(states), pending, gaps
 
 
+QUEUE_BUCKETS = ("incomplete", "review", "unchecked", "complete")
+
+
+def needs_review(item):
+    return item.get("classification_origin") != "manual" or item["classification"] not in FINAL_CLASSES
+
+
+def high_confidence(item):
+    # A suggestion is eligible only when every chunk has a locally verified citation.
+    chunks = item.get("chunks") or []
+    return (item.get("classification_origin") == "automatic" and item["classification"] in FINAL_CLASSES
+            and bool(chunks) and all(
+                c.get("classification") in FINAL_CLASSES and c.get("classification_quote_spans")
+                and not c.get("classification_validation_error") for c in chunks))
+
+
+def queue_bucket(data, states, review_count, gaps):
+    if any(not gap.get("reason") for gap in gaps):
+        return "incomplete"
+    if review_count:
+        return "review"
+    if gaps or data["files"] or verified_empty(data) or "ready" in states:
+        return "complete"
+    if (not data.get("checked_at") and not data["references"]
+            and all(c["state"] == "unchecked" for c in data["channels"].values())):
+        return "unchecked"
+    return "incomplete"
+
+
 def projection(ws, row, data):
     primary, states, pending, gaps = workflow_state(data)
+    review_count = sum(needs_review(item) for item in data["files"])
     from deepseek_screening.supplementary_sources import _public_https, article_links
-    links = article_links(row, data.get("pmcid", ""))
+    pmcid = data.get("pmcid") or row.get("pmcid") or ""
+    links = article_links(row, pmcid)
     publisher_url = data.get("publisher_url") or data["channels"]["publisher"].get("url")
     if publisher_url and _public_https(publisher_url):
         links["publisher"] = publisher_url
+    labels = {}
+    for ref in data["references"]:
+        if ref.get("label"):
+            for sha in data["resolutions"].get(ref["key"], {}).get("hashes", ()):
+                labels.setdefault(sha, ref["label"])
     return {**{k: row.get(k, "") for k in ("source_id", "number", "pmid", "doi", "title", "decision_status")},
+            "pmcid": pmcid, "bucket": queue_bucket(data, states, review_count, gaps), "review_count": review_count,
             "status": primary, "states": states, "pending_files": pending,
             "channels": [{"key": k, "name": name, **data["channels"][k]} for k, name in CHANNELS.items()],
-            "verdict": verdict(data["channels"]), "files": data["files"], "archives": data["archives"], "gaps": gaps,
+            "verdict": "出版社已核验，未列补充材料" if verified_empty(data) else verdict(data["channels"]),
+            "files": data["files"], "archives": data["archives"], "gaps": gaps, "reference_labels": labels,
             "links": links,
             "verification": data.get("verification") if any(not g.get("reason") for g in gaps) else None,
             "fetch": data.get("fetch"), "checked_at": data.get("checked_at"), "probes": data.get("probes", []),
-            "probe_history": data.get("probe_history", [])}
+            "probe_history": data.get("probe_history", []), "gap_reviews": data.get("gap_reviews", [])}
 
 
-def receive(ws, sid, path, origin, ref_key=None, name=None, *, allow_current_body=False):
+def receive(ws, sid, path, origin, ref_key=None, name=None, *, allow_current_body=False, auto_match=True):
     """Validate a whole upload before exposing any of its members in the dossier."""
     path = Path(path)
     name = name or path.name
@@ -224,7 +284,7 @@ def receive(ws, sid, path, origin, ref_key=None, name=None, *, allow_current_bod
                               "archive": archive["sha256"] if archive else "", "reference": ref_key}
                 if provenance not in item.setdefault("provenance", []):
                     item["provenance"].append(provenance)
-                if not ref_key:
+                if not ref_key and auto_match:
                     for ref in data["references"]:
                         if ref["name"].casefold() == obj["filename"].casefold():
                             data["resolutions"][ref["key"]] = {"hashes": [sha]}
@@ -267,10 +327,15 @@ def classify_file(ws, sid, sha, result):
     item = next((f for f in data["files"] if f["sha256"] == sha), None)
     if not item:
         raise ValueError("请选择本篇已取得的附件。")
+    apply_file_review(item, result)
+    save(ws, data)
+
+
+def apply_file_review(item, result):
     item.setdefault("reviews", []).append(result)
+    item.pop("adopted_ai", None)
     item.update(result)
     kind = item["classification"]
     item["status"] = {"results": "result", "mixed": "result", "non_result": "non_result"}.get(kind, "pending_review")
     item["status_label"] = ATTACHMENT_LABELS.get(item["status"], ATTACHMENT_LABELS["content_pending"])
-    save(ws, data)
 

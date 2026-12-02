@@ -66,6 +66,9 @@ class ProjectWorkspace:
         from .adjudication import ReviewStore
         with self.lock:
             if "review" not in self.__dict__:
+                if (self.project / "supplementary/handoff-transaction.json").is_file():
+                    from .supplement_handoff import restore
+                    restore(self.project)
                 self.__dict__["review"] = ReviewStore(self)
             return self.__dict__["review"]
 

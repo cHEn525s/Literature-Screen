@@ -41,7 +41,7 @@ test('body notices offer the review beside the finding and keep machine details 
   assert.match(detail, /&lt;test&gt; \/H12345/);
 });
 
-test('body review saves only on a second click of the same confirmation button', async () => {
+test('PDF identity review saves on a second click of the same confirmation button', async () => {
   const {bindHealth} = await import('../../src/literature_screen/ui/body_health.js');
   function confirmButton(issue, label) {
     return {
@@ -52,16 +52,16 @@ test('body review saves only on a second click of the same confirmation button',
     };
   }
   const doi = confirmButton('own_doi_conflict', '人工核对确认');
-  const font = confirmButton('font_encoding_artifacts_review', '确认可用于 AI 初筛');
-  const root = {querySelectorAll: selector => selector === '[data-body-action]' ? [doi,font] : []};
+  const pmid = confirmButton('own_pmid_conflict', '人工核对确认');
+  const root = {querySelectorAll: selector => selector === '[data-body-action]' ? [doi,pmid] : []};
   const calls = [];
   bindHealth(root, (...args) => calls.push(args));
   await doi.onclick();
   assert.equal(doi.textContent, '再点一次确认');
   assert.equal(doi.pressed, 'true');
-  await font.onclick();
+  await pmid.onclick();
   assert.equal(doi.textContent, '人工核对确认');
-  font.cancel({key:'Escape'});
+  pmid.cancel({key:'Escape'});
   await doi.onclick();
   assert.deepEqual(calls, []);
   await doi.onclick();
@@ -69,21 +69,25 @@ test('body review saves only on a second click of the same confirmation button',
   assert.equal(doi.pressed, 'false');
 });
 
-test('supplement upload offers either the generic button or a specific reference', async () => {
+test('supplement review keeps manual upload and puts the missing-item action beside the article', async () => {
   const {supplementDetails} = await import('../../src/literature_screen/ui/supplements.js');
-  const row = {number:1, status:'needs_verification', decision_status:'include', verdict:'附件待核实', links:{},
-    channels:[{state:'unknown', name:'Europe PMC', detail:'元数据请求超时'}], files:[], gaps:[], archives:[],
+  const row = {number:1, bucket:'incomplete', review_count:0, decision_status:'include', verdict:'附件待核实', links:{},
+    channels:[{key:'epmc', state:'unknown', name:'Europe PMC', detail:'元数据请求超时'}], files:[], gaps:[], archives:[],
     checked_at:'2026-11-30', probes:[{stage:'metadata',status:'unavailable',exception_type:'TimeoutError',elapsed_ms:22000}]};
   const unknown = supplementDetails(row, false);
   assert.match(unknown, /id="suppAddFileBtn"/);
-  assert.match(unknown, /Europe PMC 探测明细/);
+  assert.match(unknown, /核查明细 ▸/);
+  assert.match(unknown, /id="probeLog" hidden/);
+  assert.match(unknown, /EPMC <span/);
   assert.match(unknown, /元数据查询 · 请求未完成/);
   assert.match(unknown, /TimeoutError/);
   assert.match(unknown, /22,000 ms/);
-  assert.doesNotMatch(unknown, /data-fill=|data-missing=|本篇待补附件/);
-  const known = supplementDetails({...row, status:'detected', gaps:[{key:'gap-one',name:'supplement.pdf'}]}, false);
+  assert.doesNotMatch(unknown, /data-fill=|suppIgnoreGaps|suppPreview|ScanSci|抓取本篇/);
+  const known = supplementDetails({...row, gaps:[{key:'gap-one',name:'supplement.pdf'}]}, false);
   assert.match(known, /data-fill="gap-one"[^>]*>补传此项/);
-  assert.doesNotMatch(known, /id="suppAddFileBtn"/);
+  assert.match(known, /data-missing="gap-one"[^>]*>登记无法取得/);
+  assert.match(known, /id="suppAddFileBtn"/);
+  assert.match(known, /忽略剩余 1 项缺件/);
 });
 
 test('body notices render main-article confirm and protocol confirm actions with clarity summary', async () => {
@@ -99,28 +103,29 @@ test('body notices render main-article confirm and protocol confirm actions with
   assert.match(html, /文件类型：疑似研究方案.*文字：文字可完整提取.*AI：暂不可进入 AI 初筛/);
 });
 
-test('body shortcuts show their keys and reuse the two-step confirmation', async () => {
+test('one C press saves the font review, including when an identity issue also uses C', async () => {
   const {bindHealth, bodyNotices, bodyShortcut} = await import('../../src/literature_screen/ui/body_health.js');
   const html = bodyNotices({issues:[{code:'protocol', actions:['confirm','confirm_protocol','replace','recheck','manual']}],
     confirmed:[], history:[]}, true);
   for (const key of ['C','P','R','D','M']) assert.match(html, new RegExp('aria-keyshortcuts="' + key + '"'));
   const button = {
-    dataset:{bodyAction:'confirm', bodyIssue:'protocol', bodyKey:'C'},
-    classList:{add() {}, remove() {}}, setAttribute() {}, addEventListener() {},
+    dataset:{bodyAction:'confirm', bodyIssue:'font_encoding_artifacts_review', bodyKey:'C'},
     focus() { this.focused = true; }, click() { this.completion = this.onclick(); }
   };
-  const root = {querySelectorAll: sel => sel === '[data-body-action]' || sel.includes('"C"') ? [button] : []};
+  const other = {dataset:{bodyAction:'confirm',bodyIssue:'own_doi_conflict',bodyKey:'C'}, addEventListener() {}};
+  const root = {querySelectorAll: sel => sel === '[data-body-action]' || sel.includes('"C"') ? [other,button] : []};
   const calls = [];
   bindHealth(root, (...args) => calls.push(args));
+  assert.equal(bodyShortcut(root, {key:'c', repeat:true}), false);
+  assert.deepEqual(calls, []);
   assert.equal(bodyShortcut(root, {key:'c'}), true);
   await button.completion;
   assert.equal(button.focused, true);
-  assert.match(button.innerHTML, /再按一次确认/);
-  assert.equal(bodyShortcut(root, {key:'c', repeat:true}), false);
-  assert.deepEqual(calls, []);
-  assert.equal(bodyShortcut(root, {key:'C', target:button}), true);
+  assert.deepEqual(calls, [['confirm','font_encoding_artifacts_review']]);
+  calls.length = 0;
+  button.click();
   await button.completion;
-  assert.deepEqual(calls, [['confirm','protocol']]);
+  assert.deepEqual(calls, [['confirm','font_encoding_artifacts_review']]);
 });
 
 test('after a queue move the next document is found by source ID before using its old index', async () => {
@@ -141,4 +146,21 @@ test('after a queue move the next document is found by source ID before using it
   position = -1;
   await queue.reload('paper-b', 4);
   assert.deepEqual(refreshed, [[2, false], [4, false]]);
+});
+
+test('attachment cards display cited topics and clean AI reasons above manual choices', async () => {
+  const {inventoryRow} = await import('../../src/literature_screen/ui/supplement_reader.js');
+  const suggestion = {classification:'mixed',classification_origin:'automatic',
+    classification_evidence:'校验待核：引文位置变化\n完整呈现分层结果与方法。\nword/document.xml: Table S1: details'};
+  const file = {sha256:'abcd',filename:'A&B.pdf',size:2048,reference_label:'Table S1 · 疗效结果',...suggestion};
+  const pending = inventoryRow(file,false);
+  assert.match(pending,/Table S1 · 疗效结果/);
+  assert.match(pending,/A&amp;B.pdf · 2.0 KB/);
+  assert.match(pending,/AI 判读待核/);
+  assert.match(pending,/完整呈现分层结果与方法。/);
+  assert.doesNotMatch(pending,/校验待核：|word\/document.xml|aria-pressed="true"/);
+  const html = inventoryRow({...file,classification_origin:'manual',reviews:[suggestion]}, false);
+  assert.match(html,/A&amp;B.pdf/);
+  assert.match(html,/data-choice="results" aria-pressed="true"/);
+  assert.match(html,/data-choice="non_result" aria-pressed="false"/);
 });

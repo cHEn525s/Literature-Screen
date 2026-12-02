@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./screen.css">
   <link rel="stylesheet" href="./pages.css">
   <link rel="stylesheet" href="./desktop.css">
+  <link rel="stylesheet" href="./supplements.css">
   <link rel="stylesheet" href="./adjudication.css">
 </head>
 <body>
@@ -40,7 +41,6 @@
         </button>
       </nav>
       <div class="sidebar-footer">
-        <div class="bg-task-pill"><span class="pulse-dot" id="bgTaskDot"></span><span id="bgTaskText">Downloads 监听待启用</span></div>
         <button class="nav-item" id="themeToggleBtn" type="button" aria-pressed="false"><span class="nav-left" id="themeToggleText">🌙 夜间模式</span></button>
         <button class="nav-item" data-view="rules" disabled><span class="nav-left">📐 项目规则</span></button>
         <button class="nav-item active" data-view="settings" aria-current="page"><span class="nav-left">⚙️ 设置与环境诊断</span></button>
@@ -60,10 +60,6 @@
               <div class="diag-row">
                 <div><strong>AI 接口连接</strong><div class="hint" id="apiDetail"></div></div>
                 <div class="row-actions"><span class="status-dot neutral" id="apiState">尚未测试</span><button class="btn btn-sm" id="testApiBtn">测试连通</button></div>
-              </div>
-              <div class="diag-row">
-                <div><strong>ScanSci 插件（可选）</strong><div class="hint" id="scansciDetail">用于机构渠道自动补缺，未配置时不影响其余功能</div></div>
-                <div class="row-actions"><span class="status-dot neutral" id="scansciState">未配置</span><button class="btn btn-sm" id="toggleScansciBtn">配置路径</button></div>
               </div>
               <div class="diag-row">
                 <div><strong>Downloads 文件夹自动监听</strong><div class="hint" id="watchDirHint">捕获新下载，确认后归入当前项目。</div></div>

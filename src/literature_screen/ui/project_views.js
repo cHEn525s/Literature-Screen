@@ -72,6 +72,7 @@ export class ProjectViews {
     this.suppUpdate = null;
     const version = ++this.version;
     this.view = view;
+    el('projectTopbar').classList.toggle('supp-workbar', view === 'supplements');
     const isSettings = view === 'settings';
     for (const id of ['topbar','viewHost']) el(id).hidden = !isSettings;
     for (const id of ['projectTopbar','projectView']) el(id).hidden = isSettings;
@@ -92,7 +93,6 @@ export class ProjectViews {
       count:n => { this.counts.set(pid,n); this.sidebar(); },
       refresh:() => this.show(this.view),
       refreshProjects:async () => this.projectsChanged(await api('projects')),
-      settings:() => this.show('settings'),
       openScreen:(sid, page = 1) => this.show('screen', {sid, page}),
       watchJob:job => this.jobs.set(pid,job.id + ':running')
     };
@@ -181,14 +181,9 @@ export class ProjectViews {
       const data = await api('app/events');
       if (this.pid !== data.project_id) return;
       const job = data.job;
-      const running = job.state === 'running';
-      const enabled = this.settings.cfg.downloads_watch;
-      el('bgTaskText').textContent = running ? `正文体检 ${fmt(job.done)} / ${fmt(job.total)}` :
-        enabled ? (data.watch_available ? 'Downloads 正在监听' : '下载目录暂不可用') : 'Downloads 按需监听';
-      el('bgTaskDot').classList.toggle('listening', enabled && data.watch_available);
-      el('bgTaskDot').classList.toggle('running', running);
+      if (el('intakeJobStatus')) el('intakeJobStatus').textContent =
+        job.state === 'running' ? `正文体检 ${fmt(job.done)} / ${fmt(job.total)}` : '';
       const sj = data.supplement_job || {};
-      if (['running','pausing'].includes(sj.state)) el('bgTaskText').textContent = `补充材料 ${fmt(sj.done)} / ${fmt(sj.total)}${sj.state === 'pausing' ? ' · 正在暂停' : ''}`;
       const stamp = JSON.stringify([this.pid, data.supplement_revision, sj.id, sj.state, sj.done, sj.verification]);
       if (this.suppStamp !== stamp) {
         this.suppStamp = stamp;
@@ -204,9 +199,8 @@ export class ProjectViews {
       const ids = new Set(data.captures.map(e => e.id));
       for (const [id,node] of this.captures) if (!ids.has(id)) { node.remove(); this.captures.delete(id); }
       for (const e of data.captures.slice(0,2)) this.capture(this.pid,e);
-    } catch (error) {
-      el('bgTaskText').textContent = '监听暂不可用';
-      el('bgTaskText').title = error.message;
+    } catch {
+      if (el('intakeJobStatus')) el('intakeJobStatus').textContent = '任务状态暂不可用';
     } finally { this.polling = false; }
   }
 }

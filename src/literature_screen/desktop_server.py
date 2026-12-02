@@ -229,7 +229,8 @@ class DesktopHandler(BaseHTTPRequestHandler):
                     return self.send_data(200, data, "image/png")
                 route_path = urlsplit(route).path
                 mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if route_path.endswith(".xlsx")
-                        else "application/zip" if route_path.endswith(".zip") else "application/yaml")
+                        else "application/zip" if route_path.endswith(".zip")
+                        else "application/json" if route_path.endswith(".json") else "application/yaml")
                 return self.send_data(200, data, mime)
         except llm_provider.ProviderError as exc:
             return self.send_json(422, {"error": str(exc)})

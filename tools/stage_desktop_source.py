@@ -16,6 +16,7 @@ FILES = {
     "config/price_snapshot.json", "config/report_schema.json", "config/risk_rules.yaml", "config/screening_rules.yaml",
     "prompts/screening_prompt.md",
     "src/literature_screen/providers.json",
+    "src/literature_screen/resources/handoff-v1.schema.json", "src/literature_screen/resources/body-clue-rules.json",
     "src/literature_screen/resources/app-icon.ico", "src/literature_screen/resources/lung-rct-v1.yaml",
     "src/literature_screen/resources/multi-rct-v1.yaml", "src/literature_screen/resources/config/body_matching.yaml",
     "src/literature_screen/ui/app-icon.png", "tests/conftest.py",

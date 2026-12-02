@@ -9,7 +9,7 @@ from deepseek_screening.state_store import StateStore
 from . import llm_provider
 from .projects import file_digest
 from .screening_ai import OUTPUT_LIMIT, charge, limits, response_charge
-from .supplement_store import classify_file, dossier, eligible, expand_previous_uploads
+from .supplement_store import FINAL_CLASSES, classify_file, dossier, eligible, expand_previous_uploads
 
 
 def plan(ws, rows, body, cfg):
@@ -19,8 +19,9 @@ def plan(ws, rows, body, cfg):
         except (ValueError, OSError):
             # Keep the original in the plan: its individual read failure is counted by the runner.
             pass
+    pending_only = body.get("pending_only") is True
     todo = [(r["source_id"], f) for r in rows for f in dossier(ws, r["source_id"])["files"]
-            if f["classification"] not in ("results", "mixed", "non_result")]
+            if f["classification"] not in FINAL_CLASSES and (not pending_only or f["classification"] == "pending")]
     scope = body.get("max_files", body.get("scope", "50"))
     limit, budget = limits({"scope": scope, "budget_cny": body.get("budget_cny")}, len(todo))
     rules = ws.review.rules()
